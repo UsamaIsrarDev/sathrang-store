@@ -2,9 +2,9 @@
 
 What each page of `sathrang-client` shows, which API endpoints it uses, and how it behaves in every state. Use it as the checklist when building a page and as the acceptance test when reviewing one.
 
-> **Status:** design. Endpoints are taken from [API.md](API.md). If a page needs something the API does not offer, it is listed in [section 6](#6-gaps-found-while-writing-this-document) and must be fixed before that page is built.
+> **Status:** design. Endpoints are taken from [API.md](../../sathrang-api/docs/API.md). If a page needs something the API does not offer, it is listed in [section 6](#6-gaps-found-while-writing-this-document) and must be fixed before that page is built.
 
-Related: [FRONTEND.md](FRONTEND.md) (how data, auth and rendering work), [UI_DESIGN.md](UI_DESIGN.md) (components and tokens), [CLIENT.md](../sathrang-client/CLIENT.md) (route map).
+Related: [FRONTEND.md](FRONTEND.md) (how data, auth and rendering work), [UI_DESIGN.md](UI_DESIGN.md) (components and tokens), [CLIENT.md](../CLIENT.md) (route map).
 
 ## How to read a page spec
 
@@ -209,7 +209,7 @@ Layout: `AdminSidebar` and top bar; no storefront header or footer. Items marked
 | `/admin/customers` | **Admin** | Users table, detail with order summary, change role and status | `GET /admin/users`, `GET`, `PATCH /admin/users/:id` |
 | `/admin/settings` | **Admin** | Shipping rates, announcement text, other site settings | `GET`, `PUT /admin/settings/:key` |
 
-The order status form uses the transition rules in [API.md](API.md#7-checkout-and-orders), kept in one `allowedNextStatuses()` helper that is only a convenience; the API still rejects invalid transitions with `422`.
+The order status form uses the transition rules in [API.md](../../sathrang-api/docs/API.md#7-checkout-and-orders), kept in one `allowedNextStatuses()` helper that is only a convenience; the API still rejects invalid transitions with `422`.
 
 ---
 
@@ -231,16 +231,16 @@ These are mismatches between the pages above and the current API or route map. G
 
 | # | Gap | Proposed fix |
 | --- | --- | --- |
-| G1 | No endpoint lists the logged-in customer's own reviews, but `/account/reviews` needs it | Add `GET /me/reviews` to [API.md](API.md#9-reviews) |
+| G1 | No endpoint lists the logged-in customer's own reviews, but `/account/reviews` needs it | Add `GET /me/reviews` to [API.md](../../sathrang-api/docs/API.md#9-reviews) |
 | G2 | No public endpoint for the **announcement text** or shipping information, and `/admin/settings/:key` is Admin only | Add `GET /settings/public` returning only safe keys |
 | G3 | The API has a `Coupon` table and `/coupons/validate`, but no endpoint for staff to create coupons | Add `/admin/coupons` CRUD (admin page `/admin/coupons`) or decide coupons are created by seed only in release 1 |
-| G4 | [CLIENT.md](../sathrang-client/CLIENT.md) lists `/checkout` as "Public / Customer", but the API requires Customer | **Fixed** in the same pull request that added this document |
+| G4 | [CLIENT.md](../CLIENT.md) lists `/checkout` as "Public / Customer", but the API requires Customer | **Fixed** in the same pull request that added this document |
 | G5 | CLIENT.md route map misses routes used here: `/reset-password`, `/checkout/processing`, `/checkout/success`, `/account/orders/[number]`, `/account/profile`, `/admin/products/new`, `/admin/products/[id]`, `/admin/orders/[id]`, `/admin/banners`, `/admin/blog`, `/admin/messages` | **Fixed** in the same pull request: route table in CLIENT.md updated |
 | G6 | `GET /products` has no way to fetch related products except by category | Accepted for release 1 (category query, exclude current in the client) |
 
 ## 7. Build order
 
-Pages are built with the roadmap in the root [README](../README.md#roadmap), after the matching API module is finished and tested.
+Pages are built with the roadmap in the root [README](../../README.md#roadmap), after the matching API module is finished and tested.
 
 | Roadmap step | Pages |
 | --- | --- |

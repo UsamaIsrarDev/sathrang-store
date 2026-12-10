@@ -4,6 +4,8 @@ NestJS + TypeScript REST API for the Sathrang store, backed by PostgreSQL throug
 
 > **Status:** planned. This file is the blueprint; sections are updated as each module is merged.
 
+Backend docs: [API contract](docs/API.md), [database model](docs/DATABASE.md), [architecture](docs/ARCHITECTURE.md), [old project reference](../docs/OLD_PROJECT.md). Project-level map: [../docs/PROJECT_DOCUMENTATION.md](../docs/PROJECT_DOCUMENTATION.md).
+
 ## Stack
 
 | Concern | Choice |

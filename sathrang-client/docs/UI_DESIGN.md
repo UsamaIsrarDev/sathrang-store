@@ -4,7 +4,7 @@ The visual rules for `sathrang-client`: tokens, typography, layout, components a
 
 > **Status:** proposal. The brand palette and fonts below are a starting point chosen for an incense, minerals and wellness shop. Confirm them with the client before step 4 (`feature/storefront-catalog`), then change only the token values; no component code has to change.
 
-Related: [FRONTEND.md](FRONTEND.md) (architecture), [PAGES.md](PAGES.md) (page specs), [CLIENT.md](../sathrang-client/CLIENT.md) (stack and conventions).
+Related: [FRONTEND.md](FRONTEND.md) (architecture), [PAGES.md](PAGES.md) (page specs), [CLIENT.md](../CLIENT.md) (stack and conventions).
 
 ## 1. Principles
 
@@ -207,7 +207,7 @@ Always show the text label next to the colour.
 - **Product images:** square or 4:5 source, at least 1200 px on the long side, WebP, white or neutral background. `next/image` with `sizes` set per layout. Every image has meaningful `alt` text entered in the admin.
 - **Hero and banners:** loaded from `/banners`, 16:9 on desktop and a separate mobile crop when provided; text is real HTML over the image, never baked into the image.
 - **Icons:** one set (proposal: Lucide), imported per icon as React components. Do **not** load an icon font from a CDN (the old project loaded Font Awesome that way). Decorative icons use `aria-hidden`.
-- **Image rights:** some old placeholder images came from another shop's template. Check the rights before reusing any (see [OLD_PROJECT.md](OLD_PROJECT.md)).
+- **Image rights:** some old placeholder images came from another shop's template. Check the rights before reusing any (see [OLD_PROJECT.md](../../docs/OLD_PROJECT.md)).
 
 ## 8. Content tone
 
