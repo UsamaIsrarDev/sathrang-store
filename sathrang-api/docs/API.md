@@ -16,6 +16,8 @@ REST API of `sathrang-api` (NestJS). This document is the contract between backe
 | Dates | ISO 8601 UTC, for example `2026-12-11T10:30:00.000Z` |
 | Money | Integer **cents** plus currency code, for example `{ "priceCents": 1250, "currency": "EUR" }` |
 | Slugs | Products, categories, brands and blog posts are addressed by `slug` on public routes |
+| CORS | Browsers may call the API only from the client origin (`CLIENT_URL`), and cookies are allowed. Other origins are not echoed back |
+| Unknown fields | A body or query with a field the endpoint does not define is rejected with `422` |
 
 ### Authentication
 
@@ -78,6 +80,8 @@ Every error has the same shape:
 | 422 | `VALIDATION_ERROR` | Body or query failed validation |
 | 429 | `TOO_MANY_REQUESTS` | Rate limit exceeded (see `Retry-After`) |
 | 500 | `INTERNAL_ERROR` | Unexpected error (no internal details in production) |
+
+> **Implementation note:** the global exception filter is not built yet. Until it is, errors use Nest's default body (`statusCode`, `message`, `error`), and for `422` the `message` is a list of strings instead of `details`. The shape above is the target.
 
 Business error codes used with 409 or 422: `OUT_OF_STOCK`, `INVALID_COUPON`, `COUPON_EXPIRED`, `EMPTY_CART`, `PAYMENT_FAILED`, `INVALID_STATUS_TRANSITION`.
 

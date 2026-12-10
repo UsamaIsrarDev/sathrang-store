@@ -10,7 +10,7 @@ Backend docs: [API contract](docs/API.md), [database model](docs/DATABASE.md), [
 
 | Concern | Choice |
 | --- | --- |
-| Framework | NestJS 12 (Node.js 22 LTS+) |
+| Framework | NestJS 12 (Node.js 24+) |
 | Language | TypeScript (strict mode) |
 | Database | PostgreSQL 16 |
 | ORM | Prisma 6 |
@@ -45,14 +45,27 @@ pnpm test:e2e
 
 `pnpm approve-builds @parcel/watcher`: pnpm does not run install scripts of dependencies unless you allow them. `@parcel/watcher` (used by `nest start --watch`) has one, so the first install stops with `ERR_PNPM_IGNORED_BUILDS`. The approval is saved in `pnpm-workspace.yaml` (`allowBuilds`), which must be committed, otherwise `pnpm install` fails again on a fresh clone.
 
-The scaffold differs from the blueprint below. These gaps are closed in the next step:
+The scaffold differs from the blueprint below. These gaps are being closed step by step:
 
 | Scaffold today | Blueprint |
 | --- | --- |
-| Sample `Hello World!` controller and service at `GET /` | `GET /api/v1` info and `GET /api/v1/health` |
-| Port `3000` by default | Port `4000`, read from validated environment variables |
-| No `/api/v1` prefix, no CORS, no `ValidationPipe` | Set up in `main.ts` |
+| Sample `Hello World!` controller and service (now served at `GET /api/v1`) | `GET /api/v1` info and `GET /api/v1/health` |
 | `AGENTS.md`, `@nestjs/mau` and a `deploy` script | Removed, not used by this project |
+
+## Foundation progress
+
+What has been built so far on the way to roadmap step 1. Each row is one branch (or part of one) merged into `main`.
+
+| Item | Branch | Status |
+| --- | --- | --- |
+| Nest CLI scaffold, committed untouched | `chore/backend-project-setup` | done |
+| Docs for the scaffold (command, `@parcel/watcher`, tooling) | `chore/api-foundation` | done |
+| Validated environment config (`NODE_ENV`, `PORT`, `CLIENT_URL`) and `.env.example` | `chore/api-config-health` | done |
+| `/api/v1` prefix, CORS and global `ValidationPipe` (422) | `chore/api-app-setup` | done on the branch |
+| `GET /api/v1` info and `GET /api/v1/health` | `chore/api-app-setup` | next |
+| Remove `AGENTS.md`, `@nestjs/mau` and the `deploy` script | `chore/api-app-setup` | next |
+| `docker-compose.yml` with PostgreSQL 16 and Redis | `chore/docker-compose` | planned |
+| Prisma setup, first migration and seed | not started | planned |
 
 ## Folder structure
 
@@ -142,6 +155,8 @@ Product list query: `?search=&brand=&category=&minPrice=&maxPrice=&sort=&page=&l
 
 Copy `.env.example` to `.env`. Never commit `.env`.
 
+Today the API reads and validates only `NODE_ENV`, `PORT` and `CLIENT_URL` (see `src/config/env.validation.ts`); the app stops at boot if one is invalid. The other variables below are added to that file when the module that needs them is built.
+
 | Variable | Purpose |
 | --- | --- |
 | `NODE_ENV` | `development`, `test` or `production` |
@@ -150,7 +165,7 @@ Copy `.env.example` to `.env`. Never commit `.env`.
 | `REDIS_URL` | Redis connection string |
 | `JWT_ACCESS_SECRET` | Access token secret (long random string) |
 | `JWT_REFRESH_SECRET` | Refresh token secret (different from access) |
-| `CLIENT_URL` | Allowed CORS origin and redirect base |
+| `CLIENT_URL` | Allowed CORS origin and redirect base (default `http://localhost:3000`; required when `NODE_ENV=production`) |
 | `STRIPE_SECRET_KEY` | Stripe server key |
 | `STRIPE_WEBHOOK_SECRET` | Stripe webhook signing secret |
 | `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` | PayPal credentials |
@@ -180,6 +195,8 @@ Generate secrets with: `node -e "console.log(require('crypto').randomBytes(48).t
 - Unit tests for services with business rules: pricing, stock, coupons, order transaction.
 - E2E tests for auth, role guards and checkout against a test database.
 - A feature is not merged without tests for its rules.
+- E2E tests call `configureApp()` (`src/app.setup.ts`), the same prefix, CORS and validation settings as `main.ts`, and load fixed values from `test/setup-env.ts`, so a local `.env` never changes the result.
+- Tests need **Node.js 24 or newer**: Jest loads the ESM-only Nest packages through native `require(esm)`, which fails on Node 22.
 
 ## Branches and commits
 
