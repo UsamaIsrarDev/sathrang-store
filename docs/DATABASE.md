@@ -1,0 +1,217 @@
+# Database
+
+PostgreSQL 16 managed with Prisma 6. The schema file is `sathrang-api/prisma/schema.prisma` (added in roadmap step 1). This document explains the model so you can read the schema quickly and change it safely.
+
+## 1. Principles
+
+| Principle | Meaning |
+| --- | --- |
+| Money in cents | Prices are integers (`priceCents`) with a 3-letter `currency`. No floats |
+| Snapshots | An order copies title, SKU and price of each item. Later product edits never change past orders |
+| Audit by rows | Stock changes are `StockMovement` rows. Order status changes are `OrderStatusHistory` rows |
+| Soft state, not soft delete | Products are `ARCHIVED`, users are `SUSPENDED`. Rows referenced by orders are not deleted |
+| UUID primary keys | Safe to expose in URLs. Orders also have a sequential `number` for people |
+| Timestamps | `createdAt` on every table, `updatedAt` where rows change |
+| Hash only | Passwords and refresh/reset tokens are stored as hashes |
+
+## 2. Entity relationship diagram
+
+```mermaid
+erDiagram
+  User ||--o{ Session : has
+  User ||--o{ Address : has
+  User ||--o| Cart : owns
+  User ||--o{ WishlistItem : saves
+  User ||--o{ Order : places
+  User ||--o{ Review : writes
+  Brand ||--o{ Product : groups
+  Category ||--o{ Product : contains
+  Category ||--o{ Category : parent_of
+  Product ||--|{ ProductVariant : has
+  Product ||--o{ ProductImage : shows
+  Product ||--o{ Review : receives
+  Product ||--o{ WishlistItem : in
+  ProductVariant ||--o{ CartItem : added_as
+  ProductVariant ||--o{ OrderItem : sold_as
+  ProductVariant ||--o{ StockMovement : tracks
+  Cart ||--o{ CartItem : contains
+  Order ||--|{ OrderItem : contains
+  Order ||--o{ Payment : paid_by
+  Order ||--o{ OrderStatusHistory : logs
+  Coupon ||--o{ Order : applied_to
+```
+
+## 3. Models
+
+Type notation: `?` optional, `[]` list. All ids are `String` UUIDs unless stated.
+
+### 3.1 Users and authentication
+
+**User**
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `email` | String | Unique, stored lowercase |
+| `passwordHash` | String | argon2id or bcrypt hash |
+| `firstName`, `lastName` | String | |
+| `phone` | String? | |
+| `country` | Char(2)? | ISO 3166-1 alpha-2 |
+| `role` | Role | `CUSTOMER` (default), `MANAGER`, `ADMIN` |
+| `status` | UserStatus | `ACTIVE` (default), `SUSPENDED` |
+| `emailVerifiedAt` | DateTime? | |
+
+**Session** (refresh tokens): `userId`, `refreshTokenHash` (unique), `userAgent?`, `ip?`, `expiresAt`, `revokedAt?`. Deleted with the user.
+
+**PasswordResetToken**: `userId`, `tokenHash` (unique), `expiresAt`, `usedAt?`.
+
+**Address**: `userId`, `label?`, `fullName`, `phone?`, `line1`, `line2?`, `city`, `region?`, `postalCode`, `country`, `isDefaultShipping`, `isDefaultBilling`. Deleted with the user.
+
+### 3.2 Catalog
+
+**Brand**: `name` (unique), `slug` (unique), `description?`, `logoUrl?`, `isActive`.
+
+**Category**: `name`, `slug` (unique), `description?`, `imageUrl?`, `parentId?` (self relation, tree), `position`, `isActive`. Deleting a parent sets children `parentId` to null.
+
+**Product**
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `title`, `slug` | String | `slug` unique |
+| `description`, `origin` | String? | |
+| `status` | ProductStatus | `DRAFT` (default), `PUBLISHED`, `ARCHIVED` |
+| `isFeatured`, `isNew` | Boolean | Home page collections |
+| `brandId` | String? | Brand deleted: set null |
+| `categoryId` | String | Required; category cannot be deleted while it has products (`Restrict`) |
+
+**ProductVariant** (every product has at least one)
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `productId` | String | Deleted with the product |
+| `sku` | String | Unique |
+| `title` | String | Default `Default` |
+| `options` | Json? | For example `{ "size": "50g", "scent": "Rose" }` |
+| `priceCents` | Int | Current price |
+| `compareAtCents` | Int? | Original price; sale when greater than `priceCents` |
+| `currency` | Char(3) | Default `EUR` |
+| `weightGrams` | Int | For shipping |
+| `stock` | Int | Never below 0 (CHECK) |
+| `lowStockAt` | Int | Threshold for low-stock list |
+| `isActive`, `position` | | |
+
+**ProductImage**: `productId`, `url`, `alt?`, `position`.
+
+**StockMovement**: `variantId`, `type` (`PURCHASE`, `SALE`, `ADJUSTMENT`, `RETURN`, `RESERVATION_RELEASE`), `quantity` (signed), `note?`, `orderId?`, `userId?` (who did it).
+
+### 3.3 Cart and wishlist
+
+**Cart**: `userId?` (unique) or `guestToken?` (unique). A guest cart has no user.
+**CartItem**: `cartId`, `variantId`, `quantity`. Unique on (`cartId`, `variantId`).
+**WishlistItem**: composite key (`userId`, `productId`).
+
+### 3.4 Orders and payments
+
+**Order**
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `number` | Int | Unique, auto-increment, shown to people |
+| `userId` | String? | Null for guest checkout; user deleted: set null |
+| `email` | String | Contact for this order |
+| `status` | OrderStatus | `PENDING_PAYMENT` (default), `PAID`, `PROCESSING`, `SHIPPED`, `DELIVERED`, `CANCELLED`, `REFUNDED` |
+| `currency` | Char(3) | |
+| `subtotalCents`, `shippingCents`, `discountCents`, `taxCents`, `totalCents` | Int | `total = subtotal + shipping + tax - discount` |
+| `couponId` | String? | |
+| `shippingAddress`, `billingAddress` | Json | Address snapshot at purchase time |
+| `carrier`, `trackingNumber`, `note` | String? | |
+| `placedAt`, `updatedAt` | DateTime | |
+
+**OrderItem**: `orderId`, `variantId?` (null if variant later removed), `productTitle`, `variantTitle`, `sku`, `unitPriceCents`, `quantity`, `totalCents`. These are snapshots.
+
+**OrderStatusHistory**: `orderId`, `status`, `note?`, `createdAt`.
+
+**Payment**: `orderId`, `provider` (`STRIPE`, `PAYPAL`), `status` (`PENDING`, `AUTHORIZED`, `CAPTURED`, `FAILED`, `REFUNDED`), `amountCents`, `currency`, `providerRef?` (Stripe PaymentIntent id or PayPal order id), `rawEvent` (last webhook payload). Unique on (`provider`, `providerRef`) which makes webhook handling idempotent.
+
+**Coupon**: `code` (unique), `type` (`PERCENT`, `FIXED`), `value` (percent 0 to 100, or cents), `minSubtotalCents`, `maxUses?`, `usedCount`, `startsAt?`, `expiresAt?`, `isActive`.
+
+### 3.5 Content and engagement
+
+| Model | Fields |
+| --- | --- |
+| **Review** | `productId`, `userId`, `rating` (1 to 5, CHECK), `title?`, `body?`, `isApproved` (default false). Unique on (`productId`, `userId`) |
+| **Banner** | `title?`, `imageUrl`, `linkUrl?`, `position`, `isActive` |
+| **BlogPost** | `title`, `slug` (unique), `excerpt?`, `content`, `coverUrl?`, `isPublished`, `publishedAt?` |
+| **NewsletterSubscriber** | `email` (unique) |
+| **ContactMessage** | `name`, `email`, `subject?`, `message`, `isRead` |
+| **Setting** | `key` (primary key), `value` (Json). For example shipping rates, announcement text |
+
+## 4. Indexes and constraints
+
+| Where | Why |
+| --- | --- |
+| `Product(categoryId)`, `Product(brandId)`, `Product(status, isFeatured)` | Listing and home page queries |
+| `ProductVariant(productId)` | Load variants of a product |
+| `Order(userId)`, `Order(status, placedAt)` | "My orders" and admin filters |
+| `Session(userId)`, `Address(userId)` | Per-user lookups |
+| `Review(productId, isApproved)` | Product page reviews |
+| `StockMovement(variantId, createdAt)` | Stock history |
+| Unique keys | `User.email`, `Product.slug`, `ProductVariant.sku`, `Brand.slug`, `Category.slug`, `Coupon.code`, `Order.number`, `Payment(provider, providerRef)` |
+
+Constraints Prisma cannot express are added by hand in the first migration SQL:
+
+```sql
+ALTER TABLE "Review"         ADD CONSTRAINT review_rating_range CHECK ("rating" BETWEEN 1 AND 5);
+ALTER TABLE "ProductVariant" ADD CONSTRAINT variant_stock_non_negative CHECK ("stock" >= 0);
+ALTER TABLE "ProductVariant" ADD CONSTRAINT variant_price_non_negative CHECK ("priceCents" >= 0);
+```
+
+Later (search): a GIN index on `to_tsvector('simple', title || ' ' || coalesce(description, ''))` for full-text search.
+
+## 5. Business rules that live in services
+
+| Rule | Where |
+| --- | --- |
+| A product must have at least one variant | `ProductsService` |
+| Stock is decremented only inside the checkout transaction, with `UPDATE ... WHERE stock >= qty` so two buyers cannot oversell | `OrdersService` |
+| Order status transitions follow the allowed flow | `OrdersService` |
+| Only customers with a delivered order can review the product | `ReviewsService` |
+| Guest cart is merged into the user cart on login | `CartService` |
+| Unpaid orders are cancelled after 30 minutes and stock is returned | background job |
+
+## 6. Working with the schema
+
+| Task | Command |
+| --- | --- |
+| Create and apply a migration (local) | `pnpm prisma migrate dev --name add_coupon_table` |
+| Apply migrations (CI, production) | `pnpm prisma migrate deploy` |
+| Regenerate the client | `pnpm prisma generate` |
+| Load seed data | `pnpm prisma db seed` |
+| Browse data | `pnpm prisma studio` |
+| Reset local database (destroys data) | `pnpm prisma migrate reset` |
+
+Rules:
+
+1. Never edit an applied migration. Create a new one.
+2. One migration per change, named clearly.
+3. Destructive changes (drop column, change type) are done in two steps: add new, move data, then remove old.
+4. Never run `migrate reset` or `db push` against production.
+5. Commit the migration folder with the code that needs it, in the same pull request.
+
+## 7. Seed data
+
+`prisma/seed.ts` creates, in this order:
+
+1. One `ADMIN` user (credentials from environment variables, never hard-coded)
+2. Brands and categories modelled on naturaliimport.com (Incense and Perfumes, Minerals and Jewelry, Crafts and Decoration, Bath and Cosmetics)
+3. Sample products with variants and images
+4. Home banners, one test coupon (`WELCOME10`), default settings
+
+The seed is safe to run more than once (uses upsert by slug, SKU and code).
+
+## 8. Backups
+
+| Environment | Backup |
+| --- | --- |
+| Local | None; recreate from seed |
+| Staging | Daily automatic backup, 7 days |
+| Production | Daily automatic backup plus point-in-time recovery, 30 days; a restore is tested before launch |

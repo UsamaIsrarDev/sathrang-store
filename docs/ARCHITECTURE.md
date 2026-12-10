@@ -1,0 +1,200 @@
+# Architecture
+
+How the Sathrang Store backend and frontend fit together, and the reasons behind the main decisions. Read this before adding a module.
+
+## 1. System overview
+
+```mermaid
+flowchart LR
+  U[Visitor / Customer / Staff] --> C[sathrang-client<br/>Next.js]
+  C -->|REST /api/v1| A[sathrang-api<br/>NestJS]
+  A --> P[(PostgreSQL)]
+  A --> R[(Redis)]
+  A --> I[Image storage<br/>Cloudinary or S3]
+  A --> M[Email provider]
+  A <-->|webhooks| S[Stripe]
+  A <-->|webhooks| PP[PayPal]
+  C -->|card form / buttons| S
+  C -->|buttons| PP
+  W[BullMQ worker] --> P
+  W --> M
+  R --- W
+```
+
+| Part | Responsibility |
+| --- | --- |
+| `sathrang-client` | Pages, SEO, forms, payment buttons. No business rules |
+| `sathrang-api` | All business rules, security, data access |
+| PostgreSQL | Source of truth |
+| Redis | Job queue (BullMQ), rate-limit counters, short-lived cache |
+| Image storage | Product, brand and banner images |
+| Stripe / PayPal | Payment processing. Card data never reaches our servers |
+
+Decision: **the API owns the rules.** The storefront and the admin panel use the same endpoints, so a rule written once applies everywhere.
+
+## 2. Backend structure
+
+```mermaid
+flowchart TB
+  subgraph HTTP
+    CT[Controller<br/>routes, DTO validation]
+  end
+  subgraph Domain
+    SV[Service<br/>business rules]
+  end
+  subgraph Data
+    PR[PrismaService]
+  end
+  G[Guards<br/>JwtAuthGuard, RolesGuard] --> CT
+  CT --> SV --> PR --> DB[(PostgreSQL)]
+  F[Exception filter<br/>one error format] -.-> CT
+```
+
+Layer rules:
+
+| Layer | May do | Must not |
+| --- | --- | --- |
+| Controller | Route, read params, validate DTO, call a service, return a DTO | Business rules, Prisma calls |
+| Service | Business rules, transactions, call other services | Read `req`/`res`, return Prisma models with sensitive fields |
+| PrismaService | Queries | Contain rules |
+| Guards, pipes, filters (`common/`) | Cross-cutting concerns: auth, roles, validation, errors | Know about one specific module |
+
+Modules (`src/modules/`): `auth`, `users`, `brands`, `categories`, `products`, `variants`, `media`, `cart`, `wishlist`, `orders`, `payments`, `coupons`, `reviews`, `content`, `inventory`, `mail`, `health`. A module exposes a service to other modules only through its `exports`. Modules never reach into another module's database tables directly; they call its service.
+
+### Request lifecycle
+
+1. Request arrives; Helmet, CORS and rate limiter run.
+2. A request id is assigned (returned as `requestId` in errors and logged).
+3. `JwtAuthGuard` checks the token unless the route is `@Public()`.
+4. `RolesGuard` checks `@Roles(...)`.
+5. `ValidationPipe` validates and transforms the DTO (`whitelist`, `forbidNonWhitelisted`).
+6. Controller calls the service; the service uses Prisma.
+7. Interceptor wraps the result in `{ data, meta? }`.
+8. Any exception goes to the global filter, which returns the standard error shape.
+
+## 3. Checkout and payment flow
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant API as API
+  participant DB as PostgreSQL
+  participant PSP as Stripe / PayPal
+  B->>API: POST /checkout (cart, address, provider)
+  API->>DB: BEGIN
+  API->>DB: verify and decrement stock (WHERE stock >= qty)
+  API->>DB: create Order + OrderItems (snapshots) + Payment(PENDING)
+  API->>DB: COMMIT
+  API->>PSP: create PaymentIntent / PayPal order
+  API-->>B: order number + clientSecret
+  B->>PSP: confirm payment with provider SDK
+  PSP-->>API: webhook (signed)
+  API->>API: verify signature, find Payment by providerRef
+  API->>DB: Payment CAPTURED, Order PAID, status history
+  API-->>PSP: 200
+  API-->>B: (email) order confirmation
+```
+
+Key points:
+
+- The order exists **before** payment, in `PENDING_PAYMENT`, with stock already reserved.
+- Only the webhook can mark an order paid. The browser redirect only shows a "processing" page and polls `GET /orders/:number`.
+- The webhook is idempotent: a second delivery finds the payment already `CAPTURED` and does nothing.
+- If payment never arrives, a delayed BullMQ job cancels the order after 30 minutes and returns the stock (`RESERVATION_RELEASE` movement).
+- Totals are always calculated on the server from database prices.
+
+## 4. Stock consistency
+
+Overselling is prevented in the database, not in application memory:
+
+```sql
+UPDATE "ProductVariant"
+SET stock = stock - $qty
+WHERE id = $variantId AND stock >= $qty;
+-- 0 rows updated means out of stock: roll back the transaction
+```
+
+Every change also inserts a `StockMovement`, so stock can be audited and rebuilt.
+
+## 5. Authentication design
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant API as API
+  B->>API: POST /auth/login
+  API-->>B: accessToken (body, 15 min) + refresh cookie (httpOnly)
+  B->>API: request with Authorization Bearer
+  API-->>B: 401 when expired
+  B->>API: POST /auth/refresh (cookie)
+  API-->>B: new accessToken + new refresh cookie (old one revoked)
+```
+
+- Access token lives in browser memory only. The refresh token is an `httpOnly`, `Secure`, `SameSite` cookie.
+- Refresh tokens are random values stored hashed in `Session`. Rotation on each use; reuse of a rotated token revokes the session family.
+- The client protects pages with `middleware.ts` for user experience; the API is the real protection.
+
+## 6. Background jobs (BullMQ + Redis)
+
+| Queue | Jobs |
+| --- | --- |
+| `mail` | Order confirmation, shipping update, password reset, welcome |
+| `orders` | Cancel unpaid order after 30 minutes, return stock |
+| `maintenance` | Delete expired sessions and reset tokens, merge old guest carts |
+
+Jobs are retried with backoff and must be idempotent.
+
+## 7. Frontend structure
+
+```mermaid
+flowchart TB
+  PG[app/ page.tsx<br/>Server Component] --> FE[features/catalog<br/>components + hooks + api]
+  FE --> UI[components/ui<br/>Button, Input, Modal]
+  FE --> LIB[lib/api<br/>typed fetch wrapper]
+  LIB --> API[(sathrang-api)]
+```
+
+- Public pages (home, category, brand, product) are **server-rendered** with caching for SEO and speed.
+- Interactive parts (cart drawer, filters, forms) are client components that use React Query hooks.
+- Hooks hold data and logic; components only render. Design tokens are defined once.
+- Details and conventions: [../sathrang-client/CLIENT.md](../sathrang-client/CLIENT.md).
+
+## 8. Cross-cutting concerns
+
+| Concern | Approach |
+| --- | --- |
+| Config | `@nestjs/config` with schema validation; app does not start with missing variables |
+| Validation | class-validator DTOs; Zod on the client |
+| Errors | Global exception filter, one JSON shape, `requestId` |
+| Logging | Structured JSON logs (pino) with request id; no secrets or payment data |
+| Rate limiting | `@nestjs/throttler` with Redis storage |
+| API docs | Swagger at `/api/docs` (disabled or protected in production) |
+| Testing | Jest unit tests for services, Supertest e2e with a test database, Playwright for key user flows |
+| Code quality | ESLint, Prettier, TypeScript strict, Husky + lint-staged on commit |
+| CI | GitHub Actions: install, lint, typecheck, test, build on every pull request |
+
+## 9. Environments
+
+| Environment | Purpose | Notes |
+| --- | --- | --- |
+| Local | Development | `docker compose up -d` for PostgreSQL and Redis |
+| Staging | Test releases with Stripe/PayPal test keys | Separate database and secrets |
+| Production | Live shop | Own secrets, backups, monitoring |
+
+Hosting is **not decided yet**. Requirements: a long-running Node process (not serverless, because of queues and database connections), managed PostgreSQL with backups, managed Redis, HTTPS. The old project used Vercel serverless for the API, which fit poorly (see [OLD_PROJECT.md](OLD_PROJECT.md)).
+
+## 10. Decision log
+
+| # | Decision | Reason |
+| --- | --- | --- |
+| 1 | PostgreSQL instead of MongoDB | Orders, stock and payments need transactions and relations |
+| 2 | NestJS instead of plain Express | Modules, dependency injection, guards and validation built in; easier to keep strict structure |
+| 3 | Prisma | Type-safe queries and migrations; matches the team's existing stack |
+| 4 | Money as integer cents | Avoid rounding errors |
+| 5 | Variants own price, SKU and stock | Real shops sell the same product in several sizes |
+| 6 | Order is created before payment, webhook confirms | Reliable even if the customer closes the browser |
+| 7 | Refresh token in httpOnly cookie, access token in memory | Protects tokens from XSS theft |
+| 8 | Two separate apps, not one framework | Clear boundary; API can serve a mobile app later |
+| 9 | English first, i18n and wholesale pricing later | Keep the first release small; schema leaves room (translation tables, price tiers) |
+
+Add a row here for every important decision, with the reason.
