@@ -1,0 +1,65 @@
+import 'reflect-metadata';
+import { plainToInstance } from 'class-transformer';
+import {
+  IsEnum,
+  IsInt,
+  IsOptional,
+  IsUrl,
+  Max,
+  Min,
+  validateSync,
+} from 'class-validator';
+
+export enum NodeEnv {
+  Development = 'development',
+  Test = 'test',
+  Production = 'production',
+}
+
+/**
+ * Every environment variable the API reads, with its rules.
+ * Add new variables here so the app refuses to start when one is wrong.
+ */
+export class EnvironmentVariables {
+  @IsEnum(NodeEnv)
+  NODE_ENV: NodeEnv = NodeEnv.Development;
+
+  @IsInt()
+  @Min(1)
+  @Max(65535)
+  PORT: number = 4000;
+
+  @IsOptional()
+  @IsUrl({ require_tld: false, require_protocol: true })
+  CLIENT_URL?: string;
+}
+
+const DEFAULT_CLIENT_URL = 'http://localhost:3000';
+
+export function validate(
+  config: Record<string, unknown>,
+): EnvironmentVariables {
+  const env = plainToInstance(EnvironmentVariables, config, {
+    enableImplicitConversion: true,
+  });
+  const errors = validateSync(env, { skipMissingProperties: false });
+
+  const messages = errors.flatMap((error) =>
+    Object.values(error.constraints ?? {}),
+  );
+
+  // Outside production a local default is fine. In production the allowed
+  // origin must be set on purpose, never guessed.
+  if (env.NODE_ENV === NodeEnv.Production && !env.CLIENT_URL) {
+    messages.push('CLIENT_URL must be set in production');
+  }
+
+  if (messages.length > 0) {
+    throw new Error(
+      `Invalid environment variables:\n- ${messages.join('\n- ')}`,
+    );
+  }
+
+  env.CLIENT_URL ??= DEFAULT_CLIENT_URL;
+  return env;
+}
