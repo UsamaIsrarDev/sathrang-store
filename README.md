@@ -49,9 +49,12 @@ Sathrang is an online shop modelled on the live wholesale site [naturaliimport.c
 ```text
 sathrang-store/
   sathrang-api/       NestJS backend            see sathrang-api/README.md
+    docs/             backend docs              API, DATABASE, ARCHITECTURE
   sathrang-client/    Next.js frontend          see sathrang-client/CLIENT.md
-  docs/               project documentation     see docs/OLD_PROJECT.md
+    docs/             frontend docs             FRONTEND, UI_DESIGN, PAGES
+  docs/               project-level docs        PROJECT_DOCUMENTATION, OLD_PROJECT
   docker-compose.yml  PostgreSQL + Redis (added in the foundation step)
+  SECURITY.md
   README.md
 ```
 
@@ -179,8 +182,18 @@ Tag `main` with semantic versions (`v0.1.0`, `v0.2.0`). Keep a `CHANGELOG.md` on
 
 ## Documentation
 
+Start with [docs/PROJECT_DOCUMENTATION.md](docs/PROJECT_DOCUMENTATION.md): it explains where every document lives and when to update it.
+
 | File | Contents |
 | --- | --- |
-| [sathrang-api/README.md](sathrang-api/README.md) | Backend architecture, modules, database, API rules |
-| [sathrang-client/CLIENT.md](sathrang-client/CLIENT.md) | Frontend architecture, routes, conventions |
+| [docs/PROJECT_DOCUMENTATION.md](docs/PROJECT_DOCUMENTATION.md) | Documentation map, reading order, rules, open decisions, glossary |
 | [docs/OLD_PROJECT.md](docs/OLD_PROJECT.md) | Full reference of the previous attempt: stack, structure, deployment, issues |
+| [SECURITY.md](SECURITY.md) | Vulnerability reporting and security rules |
+| [sathrang-api/README.md](sathrang-api/README.md) | Backend architecture, modules, database, API rules |
+| [sathrang-api/docs/ARCHITECTURE.md](sathrang-api/docs/ARCHITECTURE.md) | System overview, layers, checkout and auth flows, decision log |
+| [sathrang-api/docs/API.md](sathrang-api/docs/API.md) | REST API contract between backend and frontend |
+| [sathrang-api/docs/DATABASE.md](sathrang-api/docs/DATABASE.md) | PostgreSQL model, ER diagram, constraints, migrations |
+| [sathrang-client/CLIENT.md](sathrang-client/CLIENT.md) | Frontend stack, routes, conventions |
+| [sathrang-client/docs/FRONTEND.md](sathrang-client/docs/FRONTEND.md) | Rendering, data layer, auth, cart and checkout on the client |
+| [sathrang-client/docs/UI_DESIGN.md](sathrang-client/docs/UI_DESIGN.md) | Design tokens, typography, components, accessibility |
+| [sathrang-client/docs/PAGES.md](sathrang-client/docs/PAGES.md) | Page specs with API mapping and known gaps |

@@ -1,10 +1,10 @@
 # Frontend Architecture
 
-How `sathrang-client` renders pages, loads data, handles auth, cart and checkout. [sathrang-client/CLIENT.md](../sathrang-client/CLIENT.md) lists the stack, routes and naming rules; this document explains **how the pieces work together** and why. Read it before adding a page or a feature.
+How `sathrang-client` renders pages, loads data, handles auth, cart and checkout. [sathrang-client/CLIENT.md](../CLIENT.md) lists the stack, routes and naming rules; this document explains **how the pieces work together** and why. Read it before adding a page or a feature.
 
 > **Status:** design. Nothing is built yet. Sections are updated in the same pull request that changes the behaviour.
 
-Related: [API.md](API.md) (contract), [ARCHITECTURE.md](ARCHITECTURE.md) (system view), [UI_DESIGN.md](UI_DESIGN.md) (design system), [PAGES.md](PAGES.md) (page specs).
+Related: [API.md](../../sathrang-api/docs/API.md) (contract), [ARCHITECTURE.md](../../sathrang-api/docs/ARCHITECTURE.md) (system view), [UI_DESIGN.md](UI_DESIGN.md) (design system), [PAGES.md](PAGES.md) (page specs).
 
 ## 1. Principles
 
@@ -50,7 +50,7 @@ One wrapper for every request. It:
 - Prefixes `NEXT_PUBLIC_API_URL`, sets `Content-Type: application/json`, sends `credentials: "include"` so the refresh cookie travels.
 - Adds `Authorization: Bearer <accessToken>` when a token is in memory, and `X-Cart-Token` for guest cart calls.
 - Unwraps `{ data, meta }` and returns typed values.
-- Converts every failed response into one `ApiError` class with `statusCode`, `error`, `message`, `details`, `requestId` (the shape in [API.md](API.md#error-response)).
+- Converts every failed response into one `ApiError` class with `statusCode`, `error`, `message`, `details`, `requestId` (the shape in [API.md](../../sathrang-api/docs/API.md#error-response)).
 - On `401`, calls `POST /auth/refresh` **once** and retries the original request. Concurrent requests that fail at the same moment share the same refresh call (single flight). If the refresh fails, the session is cleared and the user is sent to `/login?next=<current path>`.
 - Is the only place that knows the base URL. Server Components use a server variant that skips credentials and uses Next.js fetch caching options (`next: { revalidate }`).
 
@@ -76,7 +76,7 @@ export const productKeys = {
 
 ### 3.3 Types and validation
 
-- Response types live in `features/<name>/types.ts`, written from [API.md](API.md). When the API changes, the type changes in the same pull request.
+- Response types live in `features/<name>/types.ts`, written from [API.md](../../sathrang-api/docs/API.md). When the API changes, the type changes in the same pull request.
 - Money is `number` (integer cents) plus `currency`. Only `formatPrice(cents, currency)` turns it into text.
 - Forms validate with Zod before sending. The API validates again; its `422 details[]` are mapped back onto form fields by field name.
 - Data that comes from outside our API (query string, cookies) is parsed with Zod before use.
@@ -123,7 +123,7 @@ sequenceDiagram
 
 ## 7. Checkout flow
 
-The API requires a logged-in customer for `/checkout` ([API.md](API.md#7-checkout-and-orders)). A guest who clicks Checkout is sent to `/login?next=/checkout`; the guest cart merges on login. Guest checkout is **not** part of the first release.
+The API requires a logged-in customer for `/checkout` ([API.md](../../sathrang-api/docs/API.md#7-checkout-and-orders)). A guest who clicks Checkout is sent to `/login?next=/checkout`; the guest cart merges on login. Guest checkout is **not** part of the first release.
 
 ```mermaid
 flowchart TB
@@ -221,7 +221,7 @@ Mock the API at the network layer (MSW), not by mocking hooks, so the real wrapp
 | --- | --- | --- |
 | F1 | App Router with Server Components for public pages | SEO and speed for the catalog |
 | F2 | React Query for server data, Zustand only for UI | Avoid two sources of truth |
-| F3 | Access token in memory, refresh in httpOnly cookie | Protects against token theft through XSS (matches [ARCHITECTURE.md](ARCHITECTURE.md#5-authentication-design)) |
+| F3 | Access token in memory, refresh in httpOnly cookie | Protects against token theft through XSS (matches [ARCHITECTURE.md](../../sathrang-api/docs/ARCHITECTURE.md#5-authentication-design)) |
 | F4 | Filters live in the URL | Shareable links, working back button |
 | F5 | Checkout requires login in release 1 | Matches the API; guest cart merges after login |
 | F6 | Tailwind with central tokens | One source of truth for themes (see [UI_DESIGN.md](UI_DESIGN.md)) |

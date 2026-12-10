@@ -157,7 +157,7 @@ flowchart TB
 - Public pages (home, category, brand, product) are **server-rendered** with caching for SEO and speed.
 - Interactive parts (cart drawer, filters, forms) are client components that use React Query hooks.
 - Hooks hold data and logic; components only render. Design tokens are defined once.
-- Details and conventions: [../sathrang-client/CLIENT.md](../sathrang-client/CLIENT.md).
+- Details and conventions: [../sathrang-client/CLIENT.md](../../sathrang-client/CLIENT.md).
 
 ## 8. Cross-cutting concerns
 
@@ -181,7 +181,7 @@ flowchart TB
 | Staging | Test releases with Stripe/PayPal test keys | Separate database and secrets |
 | Production | Live shop | Own secrets, backups, monitoring |
 
-Hosting is **not decided yet**. Requirements: a long-running Node process (not serverless, because of queues and database connections), managed PostgreSQL with backups, managed Redis, HTTPS. The old project used Vercel serverless for the API, which fit poorly (see [OLD_PROJECT.md](OLD_PROJECT.md)).
+Hosting is **not decided yet**. Requirements: a long-running Node process (not serverless, because of queues and database connections), managed PostgreSQL with backups, managed Redis, HTTPS. The old project used Vercel serverless for the API, which fit poorly (see [OLD_PROJECT.md](../../docs/OLD_PROJECT.md)).
 
 ## 10. Decision log
 

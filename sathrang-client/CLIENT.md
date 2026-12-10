@@ -40,7 +40,7 @@ Next.js + TypeScript frontend for the Sathrang store: the public storefront, the
 
 Access is enforced by Next.js `middleware.ts` (redirect) **and** by the API (the real security).
 
-What each page shows and which endpoints it calls: [../docs/PAGES.md](../docs/PAGES.md). How rendering, data and auth work: [../docs/FRONTEND.md](../docs/FRONTEND.md). Colours, fonts and components: [../docs/UI_DESIGN.md](../docs/UI_DESIGN.md).
+What each page shows and which endpoints it calls: [docs/PAGES.md](docs/PAGES.md). How rendering, data and auth work: [docs/FRONTEND.md](docs/FRONTEND.md). Colours, fonts and components: [docs/UI_DESIGN.md](docs/UI_DESIGN.md).
 
 ## Folder structure
 

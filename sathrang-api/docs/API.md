@@ -2,7 +2,7 @@
 
 REST API of `sathrang-api` (NestJS). This document is the contract between backend and frontend. When an endpoint changes, update this file in the same pull request.
 
-> **Status:** design. Endpoints are implemented module by module following the roadmap in the root [README](../README.md). Interactive docs (Swagger) will be served at `/api/docs` and are the source of truth for exact schemas once a module is built.
+> **Status:** design. Endpoints are implemented module by module following the roadmap in the root [README](../../README.md). Interactive docs (Swagger) will be served at `/api/docs` and are the source of truth for exact schemas once a module is built.
 
 ## 1. Conventions
 
