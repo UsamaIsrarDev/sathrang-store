@@ -27,17 +27,20 @@ Next.js + TypeScript frontend for the Sathrang store: the public storefront, the
 | | `/brand/[slug]` | Brand products | Public |
 | | `/product/[slug]` | Product details, variants, reviews | Public |
 | | `/search` | Search results | Public |
-| | `/cart`, `/checkout` | Cart and checkout | Public / Customer |
+| | `/cart` | Cart | Public |
+| | `/checkout`, `/checkout/processing`, `/checkout/success` | Checkout and payment result | Customer |
 | | `/blog`, `/blog/[slug]` | Journal | Public |
 | | `/about`, `/contact`, `/track-order` | Static pages | Public |
-| `(auth)` | `/login`, `/register`, `/forgot-password` | Authentication | Public |
-| `(account)` | `/account`, `/account/orders`, `/account/addresses`, `/account/wishlist`, `/account/reviews` | Customer area | Customer |
+| `(auth)` | `/login`, `/register`, `/forgot-password`, `/reset-password` | Authentication | Public |
+| `(account)` | `/account`, `/account/orders`, `/account/orders/[number]`, `/account/addresses`, `/account/wishlist`, `/account/reviews`, `/account/profile` | Customer area | Customer |
 | `admin` | `/admin` | Dashboard with charts | Staff |
-| | `/admin/products`, `/admin/brands`, `/admin/categories` | Catalog management | Staff |
-| | `/admin/orders`, `/admin/inventory`, `/admin/reviews` | Operations | Staff |
+| | `/admin/products`, `/admin/products/new`, `/admin/products/[id]`, `/admin/brands`, `/admin/categories`, `/admin/banners` | Catalog management | Staff |
+| | `/admin/orders`, `/admin/orders/[id]`, `/admin/inventory`, `/admin/reviews`, `/admin/blog`, `/admin/messages` | Operations | Staff |
 | | `/admin/customers`, `/admin/settings` | Users and settings | Admin |
 
 Access is enforced by Next.js `middleware.ts` (redirect) **and** by the API (the real security).
+
+What each page shows and which endpoints it calls: [../docs/PAGES.md](../docs/PAGES.md). How rendering, data and auth work: [../docs/FRONTEND.md](../docs/FRONTEND.md). Colours, fonts and components: [../docs/UI_DESIGN.md](../docs/UI_DESIGN.md).
 
 ## Folder structure
 

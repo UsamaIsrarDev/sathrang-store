@@ -1,0 +1,229 @@
+# Frontend Architecture
+
+How `sathrang-client` renders pages, loads data, handles auth, cart and checkout. [sathrang-client/CLIENT.md](../sathrang-client/CLIENT.md) lists the stack, routes and naming rules; this document explains **how the pieces work together** and why. Read it before adding a page or a feature.
+
+> **Status:** design. Nothing is built yet. Sections are updated in the same pull request that changes the behaviour.
+
+Related: [API.md](API.md) (contract), [ARCHITECTURE.md](ARCHITECTURE.md) (system view), [UI_DESIGN.md](UI_DESIGN.md) (design system), [PAGES.md](PAGES.md) (page specs).
+
+## 1. Principles
+
+1. **The API owns the rules.** The client never calculates a price, stock level, discount or order status that matters. It displays what the API returns.
+2. **Server-render what search engines see.** Catalog pages are Server Components. Account and admin pages are client-driven.
+3. **Hooks fetch, components render.** A component file never calls `fetch` itself.
+4. **One place for each concern.** One API client, one set of design tokens, one set of query keys.
+5. **No hard-coded content.** Banners, categories, brands and menus come from the API.
+
+## 2. Rendering strategy
+
+| Route | Rendering | Data source | Cache |
+| --- | --- | --- | --- |
+| `/` | Server Component | `/banners`, `/categories`, `/brands`, `/products?isFeatured=true`, `/products?isNew=true` | Revalidate every 5 minutes |
+| `/category/[slug]`, `/brand/[slug]` | Server Component for the shell and first page of results; filters are client components that update the URL | `/categories/:slug`, `/products?...` | Revalidate every 1 minute |
+| `/product/[slug]` | Server Component for content and metadata; variant picker, add-to-cart and reviews are client components | `/products/:slug`, `/products/:slug/reviews` | Revalidate every 1 minute |
+| `/search` | Client-driven, `noindex` | `/products?search=`, `/search/suggest` | React Query |
+| `/blog`, `/blog/[slug]` | Server Component | content endpoints | Revalidate every 10 minutes |
+| `/about`, `/contact` | Static | none (form posts to the API) | Build time |
+| `/cart`, `/checkout`, `/track-order` | Client, `noindex` | `/cart`, `/checkout/*`, `/track-order` | React Query, never cached on the server |
+| `(auth)`, `(account)` | Client, `noindex` | `/auth/*`, `/me`, `/orders`, ... | React Query |
+| `/admin/*` | Client, `noindex` | `/admin/*` | React Query |
+
+Why account and admin are client-rendered: the access token lives **in browser memory** (see section 5), so a Server Component cannot call a protected endpoint on the user's behalf. Public catalog data needs no token, so it can be rendered on the server and cached.
+
+Stock and price shown in a cached page can be slightly old. The cart and checkout always re-read from the API, and the API rejects stale quantities with `409 OUT_OF_STOCK`.
+
+## 3. Data layer
+
+```mermaid
+flowchart LR
+  C[Component] --> H[Feature hook<br/>useProducts, useCart]
+  H --> Q[React Query cache]
+  H --> F[features/x/api.ts]
+  F --> W[lib/api<br/>typed fetch wrapper]
+  W --> API[(sathrang-api)]
+```
+
+### 3.1 API client (`src/lib/api`)
+
+One wrapper for every request. It:
+
+- Prefixes `NEXT_PUBLIC_API_URL`, sets `Content-Type: application/json`, sends `credentials: "include"` so the refresh cookie travels.
+- Adds `Authorization: Bearer <accessToken>` when a token is in memory, and `X-Cart-Token` for guest cart calls.
+- Unwraps `{ data, meta }` and returns typed values.
+- Converts every failed response into one `ApiError` class with `statusCode`, `error`, `message`, `details`, `requestId` (the shape in [API.md](API.md#error-response)).
+- On `401`, calls `POST /auth/refresh` **once** and retries the original request. Concurrent requests that fail at the same moment share the same refresh call (single flight). If the refresh fails, the session is cleared and the user is sent to `/login?next=<current path>`.
+- Is the only place that knows the base URL. Server Components use a server variant that skips credentials and uses Next.js fetch caching options (`next: { revalidate }`).
+
+### 3.2 Query keys
+
+Keys come from one factory per feature so invalidation is predictable:
+
+```ts
+export const productKeys = {
+  all: ["products"] as const,
+  list: (params: ProductListParams) => ["products", "list", params] as const,
+  detail: (slug: string) => ["products", "detail", slug] as const,
+};
+```
+
+| Rule | Detail |
+| --- | --- |
+| Keys include every parameter that changes the result | Filters, sort, page |
+| Mutations invalidate by prefix | After `PATCH /cart/items/:id`, invalidate `["cart"]` |
+| Stale time | Catalog 60 s, cart and orders 0 s, admin lists 30 s |
+| Retries | No retry on `4xx`; two retries on network errors and `5xx` |
+| Pagination | `keepPreviousData` so lists do not flash empty while changing page |
+
+### 3.3 Types and validation
+
+- Response types live in `features/<name>/types.ts`, written from [API.md](API.md). When the API changes, the type changes in the same pull request.
+- Money is `number` (integer cents) plus `currency`. Only `formatPrice(cents, currency)` turns it into text.
+- Forms validate with Zod before sending. The API validates again; its `422 details[]` are mapped back onto form fields by field name.
+- Data that comes from outside our API (query string, cookies) is parsed with Zod before use.
+
+## 4. State management
+
+| Kind of state | Where it lives | Example |
+| --- | --- | --- |
+| Server data | React Query | Products, cart, orders |
+| URL state | Search params | Filters, sort, page, search text. Makes pages shareable and back/forward work |
+| Form state | React Hook Form | Checkout address, login |
+| UI state | Zustand (small stores) | Cart drawer open, mobile menu, toast queue |
+| Auth state | In-memory module + React context | Access token, current user |
+
+Rules: never copy server data into Zustand. Never store the access token in `localStorage` or `sessionStorage`. If state can be a URL parameter, make it one.
+
+## 5. Authentication on the client
+
+```mermaid
+sequenceDiagram
+  participant B as Browser (client app)
+  participant API as API
+  B->>API: POST /auth/refresh (cookie) on first load
+  API-->>B: accessToken (kept in memory) or 401
+  B->>API: GET /me with Bearer token
+  API-->>B: user and role
+  Note over B: AuthProvider exposes user, role, isLoading
+```
+
+- **Session restore:** on every full page load the `AuthProvider` calls `/auth/refresh`. Until it answers, protected pages show a skeleton, not the login page (avoids a redirect flash).
+- **`middleware.ts`** is a convenience, not security. It can only see that a `refresh_token` cookie exists, not that it is valid. If the cookie is missing on `/account/*` or `/admin/*`, it redirects to `/login?next=...`. It cannot check the role.
+- **Role checks in the UI** (`useRole()`, `<RoleGate roles={["ADMIN"]}>`) hide links and show a 403 page. They are cosmetic: the API enforces roles and returns `403`.
+- **Logout** calls `POST /auth/logout`, clears the in-memory token, clears the React Query cache (`queryClient.clear()`), and redirects to `/`.
+- **Open question:** the refresh cookie is set by the API's host. The client middleware only sees it if both share a site (same parent domain or a local proxy). Decide in step 2 (`feature/auth`): either serve the API under the same domain (`api.example.com` with `Domain=.example.com`) or add a Next.js rewrite so `/api/*` proxies to the API.
+
+## 6. Cart
+
+- The cart is read with `useCart()` (`GET /cart`). It works for guests and customers.
+- A guest has a `guestToken` returned by the first `POST /cart/items`. The client stores it in a cookie (`cart_token`, `SameSite=Lax`, 30 days, **not** a secret and never a login token) and the API wrapper sends it as `X-Cart-Token`.
+- After login, the client calls `POST /cart/merge`, then deletes `cart_token` and refetches `["cart"]`.
+- **Optimistic updates** only for quantity changes and removals; roll back and show a toast on error. Adding an item is not optimistic because stock may reject it.
+- `available: false` on a line or `409 OUT_OF_STOCK` shows an inline warning on that line and disables checkout until fixed.
+- The cart drawer (Zustand `open` flag) and the `/cart` page use the same `useCart()` data.
+
+## 7. Checkout flow
+
+The API requires a logged-in customer for `/checkout` ([API.md](API.md#7-checkout-and-orders)). A guest who clicks Checkout is sent to `/login?next=/checkout`; the guest cart merges on login. Guest checkout is **not** part of the first release.
+
+```mermaid
+flowchart TB
+  A["/checkout"] --> B["Address step<br/>choose or add address"]
+  B --> C["Review step<br/>POST /checkout/quote, coupon"]
+  C --> D["Pay step<br/>POST /checkout"]
+  D --> E{Provider}
+  E -->|Stripe| F["Payment Element<br/>confirm with clientSecret"]
+  E -->|PayPal| G["PayPal buttons<br/>paypalOrderId"]
+  F --> H["/checkout/processing?order=N"]
+  G --> H
+  H -->|poll GET /orders/:number| I{status}
+  I -->|PAID| J["/checkout/success"]
+  I -->|still PENDING_PAYMENT after 60s| K["Message: payment is being confirmed, link to My orders"]
+```
+
+Rules:
+
+1. Totals shown to the customer always come from `/checkout/quote` or the order response, never from local maths.
+2. The **Pay** button is disabled after the first click until the provider answers (prevents double orders). The API is the real guard.
+3. The browser redirect never marks an order as paid. The processing page polls `GET /orders/:number` every 2 seconds for up to 60 seconds, then stops and tells the user to check My orders.
+4. Card details are entered only in Stripe's hosted fields. They never touch our code or state.
+5. Provider SDKs are loaded only on the checkout page (dynamic import) to keep other pages light.
+6. On `PAYMENT_FAILED` the user stays on the pay step with a clear message and can retry or change method.
+
+## 8. Forms
+
+- React Hook Form with a Zod resolver. Schemas live next to the feature (`features/auth/schemas.ts`).
+- Server field errors (`422 details`) are set with `setError(field, ...)`; non-field errors appear in an alert above the form.
+- Every input has a `<label>`, an error message tied by `aria-describedby`, and the right `autocomplete` and `inputMode`.
+- Submit buttons show a loading state and are disabled while sending.
+- Passwords: show/hide toggle, minimum 10 characters (same rule as the API).
+
+## 9. Errors and loading
+
+| Situation | Behaviour |
+| --- | --- |
+| Page data not found (`404`) | `notFound()` renders `not-found.tsx` |
+| Unexpected render error | `error.tsx` boundary with a retry button; `requestId` shown in small text when available |
+| Query error in a client section | Inline error block with Retry; the rest of the page keeps working |
+| Mutation error | Toast with the API `message`; field errors on forms |
+| `401` after refresh failed | Redirect to login with `next` |
+| `403` | 403 page ("You do not have access") |
+| `429` | Toast "Too many attempts, try again in a moment" (honour `Retry-After`) |
+| Loading | Skeletons that match the final layout (no layout shift); spinners only inside buttons |
+| Empty lists | Dedicated empty state with a next action ("Browse products") |
+
+Never show raw error objects or stack traces to the user.
+
+## 10. SEO
+
+- `generateMetadata` on category, brand, product and blog pages: title, description, canonical URL, Open Graph image.
+- **Canonical rule:** filtered or sorted category URLs (`?sort=`, `?brand=`) canonicalise to the plain category URL. Paginated pages (`?page=2`) use a self-referencing canonical so each page stays indexable.
+- `app/sitemap.ts` lists categories, brands, products and posts from the API. `app/robots.ts` disallows `/admin`, `/account`, `/cart`, `/checkout`, `/search`.
+- Product pages emit JSON-LD (`Product`, `Offer`, `AggregateRating`) from API data; price is converted from cents once, in a helper.
+- One `<h1>` per page, meaningful `alt` text from the API, and readable slugs.
+
+## 11. Performance
+
+| Topic | Rule |
+| --- | --- |
+| Images | `next/image` with explicit `sizes`; remote host in `images.remotePatterns`; hero image uses `priority`, everything else lazy |
+| JavaScript | Server Components by default; dynamic import for the cart drawer content, Stripe, PayPal, charts, rich editors |
+| Fonts | `next/font` with `display: swap`, two families at most |
+| Lists | Paginate (20 per page); admin tables paginate on the server |
+| Budgets | Largest Contentful Paint under 2.5 s and Cumulative Layout Shift under 0.1 on a mid-range phone; check with Lighthouse before each release |
+| Third-party scripts | Only Stripe and PayPal, only on checkout |
+
+## 12. Accessibility checklist
+
+Applies to every pull request that changes UI:
+
+- [ ] All controls reachable and usable with the keyboard; visible focus ring
+- [ ] Modals and the cart drawer trap focus, close on Escape, and return focus to the trigger
+- [ ] Colour contrast at least 4.5:1 for text (checked on every theme token)
+- [ ] Images have `alt`; decorative images use empty `alt`
+- [ ] Form errors are announced (`aria-live` or `role="alert"`)
+- [ ] Do not rely on colour alone (stock status also has text)
+- [ ] Reduced motion respected (`prefers-reduced-motion`)
+
+## 13. Testing
+
+| Level | Tool | What |
+| --- | --- | --- |
+| Unit | Vitest | `formatPrice`, Zod schemas, query-key factories, the API wrapper (refresh and retry logic) |
+| Component | Testing Library | Forms, variant picker, cart line, role gates. API mocked with MSW |
+| End to end | Playwright | Browse, add to cart, login and merge cart, checkout with Stripe test card, admin creates a product |
+| Visual / a11y | Playwright + axe | No serious accessibility violations on key pages |
+
+Mock the API at the network layer (MSW), not by mocking hooks, so the real wrapper is tested.
+
+## 14. Decision log (frontend)
+
+| # | Decision | Reason |
+| --- | --- | --- |
+| F1 | App Router with Server Components for public pages | SEO and speed for the catalog |
+| F2 | React Query for server data, Zustand only for UI | Avoid two sources of truth |
+| F3 | Access token in memory, refresh in httpOnly cookie | Protects against token theft through XSS (matches [ARCHITECTURE.md](ARCHITECTURE.md#5-authentication-design)) |
+| F4 | Filters live in the URL | Shareable links, working back button |
+| F5 | Checkout requires login in release 1 | Matches the API; guest cart merges after login |
+| F6 | Tailwind with central tokens | One source of truth for themes (see [UI_DESIGN.md](UI_DESIGN.md)) |
+
+Add a row for every important frontend decision, with the reason.
