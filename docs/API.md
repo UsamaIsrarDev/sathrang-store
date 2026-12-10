@@ -1,0 +1,504 @@
+# API Reference
+
+REST API of `sathrang-api` (NestJS). This document is the contract between backend and frontend. When an endpoint changes, update this file in the same pull request.
+
+> **Status:** design. Endpoints are implemented module by module following the roadmap in the root [README](../README.md). Interactive docs (Swagger) will be served at `/api/docs` and are the source of truth for exact schemas once a module is built.
+
+## 1. Conventions
+
+| Topic | Rule |
+| --- | --- |
+| Base URL | `http://localhost:4000/api/v1` (local) |
+| Format | JSON request and response, `Content-Type: application/json` (uploads use `multipart/form-data`) |
+| Versioning | Path prefix `/api/v1`. Breaking changes create `/api/v2` |
+| Naming | Plural nouns, `kebab-case` paths, `camelCase` JSON fields |
+| Ids | UUID strings. Orders also have a human number (`number`) |
+| Dates | ISO 8601 UTC, for example `2026-12-11T10:30:00.000Z` |
+| Money | Integer **cents** plus currency code, for example `{ "priceCents": 1250, "currency": "EUR" }` |
+| Slugs | Products, categories, brands and blog posts are addressed by `slug` on public routes |
+
+### Authentication
+
+Protected routes need an access token:
+
+```http
+Authorization: Bearer <accessToken>
+```
+
+The refresh token is an `httpOnly` cookie named `refresh_token`, set by the API on login. Guest carts send `X-Cart-Token: <guestToken>`.
+
+### Access levels
+
+| Level | Meaning |
+| --- | --- |
+| Public | No login |
+| Customer | Logged-in user (any role) |
+| Staff | `MANAGER` or `ADMIN` |
+| Admin | `ADMIN` only |
+| Signature | Verified provider webhook signature |
+
+### Success response
+
+Single resource:
+
+```json
+{ "data": { "id": "6f1b...", "title": "White Sage" } }
+```
+
+List with pagination:
+
+```json
+{
+  "data": [ { "id": "6f1b...", "title": "White Sage" } ],
+  "meta": { "page": 1, "limit": 20, "total": 134, "totalPages": 7 }
+}
+```
+
+### Error response
+
+Every error has the same shape:
+
+```json
+{
+  "statusCode": 422,
+  "error": "VALIDATION_ERROR",
+  "message": "Validation failed",
+  "details": [ { "field": "email", "message": "email must be an email" } ],
+  "requestId": "b1f4c2d0-..."
+}
+```
+
+| Status | `error` code | When |
+| --- | --- | --- |
+| 400 | `BAD_REQUEST` | Malformed request |
+| 401 | `UNAUTHORIZED` | Missing, invalid or expired token |
+| 403 | `FORBIDDEN` | Logged in but role or ownership not allowed |
+| 404 | `NOT_FOUND` | Resource does not exist |
+| 409 | `CONFLICT` | Duplicate (email, SKU, slug) or state conflict |
+| 422 | `VALIDATION_ERROR` | Body or query failed validation |
+| 429 | `TOO_MANY_REQUESTS` | Rate limit exceeded (see `Retry-After`) |
+| 500 | `INTERNAL_ERROR` | Unexpected error (no internal details in production) |
+
+Business error codes used with 409 or 422: `OUT_OF_STOCK`, `INVALID_COUPON`, `COUPON_EXPIRED`, `EMPTY_CART`, `PAYMENT_FAILED`, `INVALID_STATUS_TRANSITION`.
+
+### Pagination, sorting, filtering
+
+| Query param | Default | Notes |
+| --- | --- | --- |
+| `page` | `1` | 1-based |
+| `limit` | `20` | Maximum `100` |
+| `sort` | endpoint specific | `field` ascending, `-field` descending; only whitelisted fields |
+| `search` | none | Text search where supported |
+
+### Rate limits
+
+| Scope | Limit |
+| --- | --- |
+| General | 100 requests per minute per IP |
+| `/auth/login`, `/auth/register`, `/auth/forgot-password` | 5 per minute per IP |
+| `/checkout` | 10 per minute per user |
+
+---
+
+## 2. Auth
+
+| Method | Path | Access | Purpose |
+| --- | --- | --- | --- |
+| POST | `/auth/register` | Public | Create a customer account |
+| POST | `/auth/login` | Public | Log in |
+| POST | `/auth/refresh` | Cookie | Get a new access token, rotate refresh token |
+| POST | `/auth/logout` | Customer | Revoke the current session |
+| POST | `/auth/logout-all` | Customer | Revoke all sessions |
+| POST | `/auth/forgot-password` | Public | Send reset email (always returns 204) |
+| POST | `/auth/reset-password` | Public | Set a new password with a reset token |
+| POST | `/auth/change-password` | Customer | Change password (needs current password) |
+
+**POST `/auth/register`**
+
+```json
+{
+  "email": "anna@example.com",
+  "password": "Str0ng!Passw0rd",
+  "firstName": "Anna",
+  "lastName": "Rossi",
+  "phone": "+39 333 1234567",
+  "country": "IT"
+}
+```
+
+Rules: email unique and lowercased; password at least 10 characters. Response `201`:
+
+```json
+{
+  "data": {
+    "user": { "id": "...", "email": "anna@example.com", "firstName": "Anna", "lastName": "Rossi", "role": "CUSTOMER" },
+    "accessToken": "eyJ..."
+  }
+}
+```
+
+**POST `/auth/login`** body `{ "email", "password" }`. Response `200` as above. Wrong credentials give `401 UNAUTHORIZED` with the same message for unknown email and wrong password.
+
+**POST `/auth/refresh`** no body. Returns `{ "data": { "accessToken": "eyJ..." } }` and sets a new refresh cookie. A reused (already rotated) refresh token revokes the whole session family.
+
+---
+
+## 3. Users
+
+| Method | Path | Access | Purpose |
+| --- | --- | --- | --- |
+| GET | `/me` | Customer | Current user profile |
+| PATCH | `/me` | Customer | Update name, phone, country |
+| GET | `/me/addresses` | Customer | List own addresses |
+| POST | `/me/addresses` | Customer | Add address |
+| PATCH | `/me/addresses/:id` | Customer | Update own address |
+| DELETE | `/me/addresses/:id` | Customer | Delete own address |
+| GET | `/admin/users` | Admin | List users (`role`, `status`, `search`) |
+| GET | `/admin/users/:id` | Admin | User details with order summary |
+| PATCH | `/admin/users/:id` | Admin | Change role or status |
+
+**Address body**
+
+```json
+{
+  "label": "Home",
+  "fullName": "Anna Rossi",
+  "phone": "+39 333 1234567",
+  "line1": "Via Roma 1",
+  "line2": null,
+  "city": "Papozze",
+  "region": "RO",
+  "postalCode": "45010",
+  "country": "IT",
+  "isDefaultShipping": true,
+  "isDefaultBilling": true
+}
+```
+
+---
+
+## 4. Catalog (public)
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/products` | List published products |
+| GET | `/products/:slug` | Product with variants, images, rating summary |
+| GET | `/products/:slug/reviews` | Approved reviews (paginated) |
+| GET | `/categories` | Category tree (nested) |
+| GET | `/categories/:slug` | Category details with breadcrumb |
+| GET | `/brands` | Active brands |
+| GET | `/brands/:slug` | Brand details |
+| GET | `/banners` | Active home banners, ordered |
+| GET | `/search/suggest?q=` | Up to 8 title suggestions |
+
+**GET `/products` query**
+
+| Param | Type | Notes |
+| --- | --- | --- |
+| `search` | string | Matches title and description |
+| `category` | slug | Includes products of child categories |
+| `brand` | slug | Repeatable |
+| `minPrice`, `maxPrice` | integer cents | Filter on variant price |
+| `inStock` | boolean | Only products with a variant in stock |
+| `isFeatured`, `isNew` | boolean | Home page collections |
+| `onSale` | boolean | Variant has `compareAtCents` greater than `priceCents` |
+| `sort` | string | `price`, `-price`, `title`, `-createdAt` (default), `-popularity` |
+| `page`, `limit` | integer | See pagination |
+
+**Product list item**
+
+```json
+{
+  "id": "5d0c...",
+  "slug": "white-sage-bundle",
+  "title": "White Sage Bundle",
+  "brand": { "name": "Satya", "slug": "satya" },
+  "category": { "name": "Natural Sages", "slug": "natural-sages" },
+  "image": { "url": "https://.../sage.webp", "alt": "White sage bundle" },
+  "priceFromCents": 590,
+  "compareAtFromCents": 790,
+  "currency": "EUR",
+  "inStock": true,
+  "rating": { "average": 4.6, "count": 12 }
+}
+```
+
+**Product detail** adds `description`, `origin`, `images[]`, `variants[]`:
+
+```json
+{
+  "id": "5d0c...",
+  "slug": "white-sage-bundle",
+  "title": "White Sage Bundle",
+  "description": "...",
+  "origin": "California",
+  "images": [ { "url": "https://...", "alt": "...", "position": 0 } ],
+  "variants": [
+    {
+      "id": "a91e...",
+      "sku": "SAGE-WH-50G",
+      "title": "50 g",
+      "options": { "size": "50g" },
+      "priceCents": 590,
+      "compareAtCents": 790,
+      "currency": "EUR",
+      "inStock": true,
+      "stock": 42
+    }
+  ]
+}
+```
+
+`stock` is exposed only as `inStock` plus a capped number (for example `"stock": 10` means 10 or more) to avoid leaking exact inventory.
+
+---
+
+## 5. Catalog (admin)
+
+Access: **Staff** (brands, categories, products, variants, media). Deleting is allowed only if nothing depends on the record; otherwise the API returns `409 CONFLICT` and products should be archived instead.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/admin/products` | List all statuses (`status`, `search`, `categoryId`, `brandId`) |
+| POST | `/admin/products` | Create product with first variant |
+| GET | `/admin/products/:id` | Full product for editing |
+| PATCH | `/admin/products/:id` | Update fields, status (`DRAFT`, `PUBLISHED`, `ARCHIVED`) |
+| DELETE | `/admin/products/:id` | Delete (only if never ordered) |
+| POST | `/admin/products/:id/variants` | Add variant |
+| PATCH | `/admin/variants/:id` | Update price, SKU, stock settings |
+| DELETE | `/admin/variants/:id` | Delete (only if never ordered) |
+| POST | `/admin/products/:id/images` | Attach uploaded image (`url`, `alt`, `position`) |
+| PATCH | `/admin/products/:id/images/reorder` | Body `{ "imageIds": ["..."] }` |
+| DELETE | `/admin/images/:id` | Remove image |
+| GET/POST | `/admin/brands` | List, create |
+| PATCH/DELETE | `/admin/brands/:id` | Update, delete |
+| GET/POST | `/admin/categories` | List flat, create (`parentId` optional) |
+| PATCH/DELETE | `/admin/categories/:id` | Update (move), delete |
+| POST | `/admin/media` | Upload one image, returns `{ "data": { "url": "..." } }` |
+| CRUD | `/admin/banners` | Home banners |
+
+**POST `/admin/products`**
+
+```json
+{
+  "title": "White Sage Bundle",
+  "slug": "white-sage-bundle",
+  "description": "Hand-bundled white sage.",
+  "origin": "California",
+  "categoryId": "c2e1...",
+  "brandId": "b7aa...",
+  "status": "DRAFT",
+  "variant": {
+    "sku": "SAGE-WH-50G",
+    "title": "50 g",
+    "priceCents": 590,
+    "compareAtCents": 790,
+    "weightGrams": 50,
+    "stock": 100
+  }
+}
+```
+
+`slug` is optional (generated from the title). Duplicate slug or SKU returns `409`.
+
+---
+
+## 6. Cart and wishlist
+
+The cart belongs to the logged-in user, or to a guest identified by `X-Cart-Token`. The API creates a guest token on the first `POST /cart/items` and returns it in the response.
+
+| Method | Path | Access | Purpose |
+| --- | --- | --- | --- |
+| GET | `/cart` | Public (token) / Customer | Cart with line totals and warnings |
+| POST | `/cart/items` | Public (token) / Customer | Add `{ "variantId", "quantity" }` (adds to existing line) |
+| PATCH | `/cart/items/:itemId` | Public (token) / Customer | Set quantity |
+| DELETE | `/cart/items/:itemId` | Public (token) / Customer | Remove line |
+| DELETE | `/cart` | Public (token) / Customer | Empty cart |
+| POST | `/cart/merge` | Customer | Merge guest cart (token header) into the user cart after login |
+| GET | `/wishlist` | Customer | Wishlist products |
+| PUT | `/wishlist/:productId` | Customer | Add (idempotent) |
+| DELETE | `/wishlist/:productId` | Customer | Remove |
+
+**Cart response**
+
+```json
+{
+  "data": {
+    "items": [
+      {
+        "id": "...",
+        "variantId": "...",
+        "productTitle": "White Sage Bundle",
+        "variantTitle": "50 g",
+        "image": "https://...",
+        "unitPriceCents": 590,
+        "quantity": 2,
+        "lineTotalCents": 1180,
+        "available": true
+      }
+    ],
+    "subtotalCents": 1180,
+    "currency": "EUR",
+    "guestToken": "g_8f3a..."
+  }
+}
+```
+
+If requested quantity exceeds stock, the API returns `409 OUT_OF_STOCK` with `details: [{ "variantId", "available" }]`.
+
+---
+
+## 7. Checkout and orders
+
+| Method | Path | Access | Purpose |
+| --- | --- | --- | --- |
+| POST | `/coupons/validate` | Customer | Check a code against the current cart |
+| POST | `/checkout/quote` | Customer | Totals (shipping, discount, tax) without creating an order |
+| POST | `/checkout` | Customer | Create order and start payment |
+| GET | `/orders` | Customer | Own orders (`status`, pagination) |
+| GET | `/orders/:number` | Customer | Own order details |
+| POST | `/orders/:number/cancel` | Customer | Cancel while `PENDING_PAYMENT` |
+| GET | `/track-order` | Public | Query `number` and `email`; limited status info |
+| GET | `/admin/orders` | Staff | All orders (`status`, `from`, `to`, `search`) |
+| GET | `/admin/orders/:id` | Staff | Full order with payments and history |
+| PATCH | `/admin/orders/:id/status` | Staff | Change status, optional tracking info |
+
+**POST `/checkout`**
+
+```json
+{
+  "email": "anna@example.com",
+  "shippingAddressId": "f12c...",
+  "billingAddressId": "f12c...",
+  "couponCode": "WELCOME10",
+  "paymentProvider": "STRIPE",
+  "note": "Please ring the bell"
+}
+```
+
+Server steps, all inside one database transaction: load cart, verify stock, decrement stock, calculate totals, create order with item snapshots, create payment record. Response `201`:
+
+```json
+{
+  "data": {
+    "order": { "number": 1042, "status": "PENDING_PAYMENT", "totalCents": 1480, "currency": "EUR" },
+    "payment": {
+      "provider": "STRIPE",
+      "clientSecret": "pi_..._secret_..."
+    }
+  }
+}
+```
+
+For PayPal the `payment` object contains `paypalOrderId`. The client completes payment with the provider SDK. The order becomes `PAID` only after the webhook arrives (see section 8).
+
+**Order status flow**
+
+```text
+PENDING_PAYMENT -> PAID -> PROCESSING -> SHIPPED -> DELIVERED
+PENDING_PAYMENT -> CANCELLED
+PAID | PROCESSING -> CANCELLED (stock returned)
+PAID | PROCESSING | SHIPPED | DELIVERED -> REFUNDED
+```
+
+Any other transition returns `422 INVALID_STATUS_TRANSITION`. Every change is written to `OrderStatusHistory`. Unpaid orders are cancelled automatically after 30 minutes and their stock is returned (background job).
+
+**PATCH `/admin/orders/:id/status`**
+
+```json
+{ "status": "SHIPPED", "carrier": "DHL", "trackingNumber": "JD0146000012345", "note": "Left warehouse" }
+```
+
+---
+
+## 8. Webhooks
+
+Called by payment providers, not by the client.
+
+| Method | Path | Verification |
+| --- | --- | --- |
+| POST | `/webhooks/stripe` | `Stripe-Signature` header with `STRIPE_WEBHOOK_SECRET` over the raw body |
+| POST | `/webhooks/paypal` | PayPal webhook signature verification |
+
+Handled events: payment succeeded (order `PAID`), payment failed (payment `FAILED`), refund (payment and order `REFUNDED`). Handlers are idempotent (unique `provider + providerRef`). Invalid signature returns `400` and changes nothing. A valid event always gets `200`, even if already processed.
+
+---
+
+## 9. Reviews
+
+| Method | Path | Access | Purpose |
+| --- | --- | --- | --- |
+| GET | `/products/:slug/reviews` | Public | Approved reviews |
+| POST | `/products/:slug/reviews` | Customer | Create review `{ "rating": 1-5, "title", "body" }` |
+| PATCH | `/me/reviews/:id` | Customer | Edit own review (goes back to moderation) |
+| DELETE | `/me/reviews/:id` | Customer | Delete own review |
+| GET | `/admin/reviews` | Staff | List (`isApproved`, `productId`) |
+| PATCH | `/admin/reviews/:id` | Staff | Approve or reject `{ "isApproved": true }` |
+| DELETE | `/admin/reviews/:id` | Staff | Delete |
+
+Rules: one review per user per product (`409` on duplicate); only customers with a delivered order for the product can review (`403` otherwise).
+
+---
+
+## 10. Inventory
+
+| Method | Path | Access | Purpose |
+| --- | --- | --- | --- |
+| GET | `/admin/inventory` | Staff | Variants with stock (`lowStock=true` filter) |
+| POST | `/admin/inventory/adjust` | Staff | `{ "variantId", "quantity": -3, "type": "ADJUSTMENT", "note": "Damaged" }` |
+| GET | `/admin/inventory/:variantId/movements` | Staff | Stock history |
+
+Stock never changes without a `StockMovement` row. Types: `PURCHASE`, `SALE`, `ADJUSTMENT`, `RETURN`, `RESERVATION_RELEASE`.
+
+---
+
+## 11. Content and engagement
+
+| Method | Path | Access | Purpose |
+| --- | --- | --- | --- |
+| GET | `/blog` | Public | Published posts (paginated) |
+| GET | `/blog/:slug` | Public | Single post |
+| POST | `/newsletter` | Public | Subscribe `{ "email" }` (idempotent) |
+| POST | `/contact` | Public | Send message `{ "name", "email", "subject", "message" }` |
+| CRUD | `/admin/blog` | Staff | Manage posts |
+| GET | `/admin/contact-messages` | Staff | Read messages, mark as read |
+| GET/PUT | `/admin/settings/:key` | Admin | Site settings (shipping rates, announcement text) |
+
+---
+
+## 12. Admin statistics
+
+| Method | Path | Access | Purpose |
+| --- | --- | --- | --- |
+| GET | `/admin/stats/overview` | Staff | Revenue, orders, customers, average order value for a period |
+| GET | `/admin/stats/sales?from=&to=&interval=day\|week\|month` | Staff | Sales time series |
+| GET | `/admin/stats/customers?from=&to=` | Staff | New customers per interval |
+| GET | `/admin/stats/categories?from=&to=` | Staff | Revenue per category |
+| GET | `/admin/stats/top-products?limit=10` | Staff | Best sellers |
+
+---
+
+## 13. Health
+
+| Method | Path | Access | Purpose |
+| --- | --- | --- | --- |
+| GET | `/health` | Public | `{ "status": "ok", "db": "up", "redis": "up", "uptime": 1234 }` for uptime monitors |
+
+---
+
+## 14. Role matrix
+
+| Area | Public | Customer | Manager | Admin |
+| --- | :---: | :---: | :---: | :---: |
+| Browse catalog, blog, banners | yes | yes | yes | yes |
+| Cart (guest or own) | yes | yes | yes | yes |
+| Checkout, own orders, addresses, wishlist, reviews | no | yes | yes | yes |
+| Manage catalog, inventory, orders, review moderation | no | no | yes | yes |
+| Manage users, settings | no | no | no | yes |
+| Statistics | no | no | yes | yes |
+
+## 15. Changing this API
+
+1. Branch `docs/` or `feature/` with the change.
+2. Update this file and the Swagger decorators in the same pull request.
+3. Backward-incompatible change: add a new version or announce it in the pull request description.
