@@ -87,7 +87,7 @@ Focus: **a proper catalog**.
 
 | Service | Used for | Where |
 | --- | --- | --- |
-| MongoDB Atlas | Primary database (cluster `osama-israr`, DB `sathrang`) | API `db/dbConnection.js` |
+| MongoDB Atlas | Primary database | API `db/dbConnection.js` |
 | Cloudinary | Product image storage (folders `sathrang_products` / `sathrang`, max 800x800) | API `middleware/upload.js`, `config/cloudinaryConfig.js` |
 | Firebase Storage | Client-side image upload helper | UI `utils/uploadToFirebase.js` |
 | Stripe | Card payments through Checkout Sessions in EUR | API `routes/stripePaymentRoute.js`, UI `PaymentMethod` page |
