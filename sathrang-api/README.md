@@ -2,7 +2,7 @@
 
 NestJS + TypeScript REST API for the Sathrang store, backed by PostgreSQL through Prisma.
 
-> **Status:** planned. This file is the blueprint; sections are updated as each module is merged.
+> **Status:** scaffold generated. The NestJS project exists exactly as the Nest CLI created it (see [Bootstrap](#bootstrap)). The rest of this file is still the blueprint and is updated as each module is merged.
 
 Backend docs: [API contract](docs/API.md), [database model](docs/DATABASE.md), [architecture](docs/ARCHITECTURE.md), [old project reference](../docs/OLD_PROJECT.md). Project-level map: [../docs/PROJECT_DOCUMENTATION.md](../docs/PROJECT_DOCUMENTATION.md).
 
@@ -10,7 +10,7 @@ Backend docs: [API contract](docs/API.md), [database model](docs/DATABASE.md), [
 
 | Concern | Choice |
 | --- | --- |
-| Framework | NestJS (Node.js 22 LTS+) |
+| Framework | NestJS 12 (Node.js 22 LTS+) |
 | Language | TypeScript (strict mode) |
 | Database | PostgreSQL 16 |
 | ORM | Prisma 6 |
@@ -19,7 +19,40 @@ Backend docs: [API contract](docs/API.md), [database model](docs/DATABASE.md), [
 | Docs | Swagger at `/api/docs` |
 | Jobs | BullMQ + Redis (emails, releasing unpaid orders) |
 | Payments | Stripe, PayPal (webhooks) |
-| Tests | Jest (unit), Supertest (e2e) |
+| Tests | Jest 30 (unit), Supertest (e2e) |
+| Lint and format | oxlint (type-aware), Prettier |
+
+## Bootstrap
+
+The project was generated with the Nest CLI, and the first commit holds exactly what the CLI produced, with no manual changes. That keeps `git diff` honest: generated code in one commit, our changes in the next.
+
+```bash
+cd sathrang-api
+npx @nestjs/cli new . --package-manager pnpm --strict --skip-git --type cjs --no-observe --skip-skills --no-interactive
+pnpm approve-builds @parcel/watcher
+pnpm install
+pnpm test
+pnpm test:e2e
+```
+
+| Flag | Why |
+| --- | --- |
+| `.` | Generate inside the existing `sathrang-api/` folder |
+| `--package-manager pnpm` | Use pnpm, the same as the rest of the project |
+| `--strict` | TypeScript strict mode |
+| `--skip-git` | The repository root already has Git |
+| `--type cjs` | CommonJS output (Nest packages are ESM only and are loaded through `require(esm)`) |
+
+`pnpm approve-builds @parcel/watcher`: pnpm does not run install scripts of dependencies unless you allow them. `@parcel/watcher` (used by `nest start --watch`) has one, so the first install stops with `ERR_PNPM_IGNORED_BUILDS`. The approval is saved in `pnpm-workspace.yaml` (`allowBuilds`), which must be committed, otherwise `pnpm install` fails again on a fresh clone.
+
+The scaffold differs from the blueprint below. These gaps are closed in the next step:
+
+| Scaffold today | Blueprint |
+| --- | --- |
+| Sample `Hello World!` controller and service at `GET /` | `GET /api/v1` info and `GET /api/v1/health` |
+| Port `3000` by default | Port `4000`, read from validated environment variables |
+| No `/api/v1` prefix, no CORS, no `ValidationPipe` | Set up in `main.ts` |
+| `AGENTS.md`, `@nestjs/mau` and a `deploy` script | Removed, not used by this project |
 
 ## Folder structure
 
@@ -133,7 +166,8 @@ Generate secrets with: `node -e "console.log(require('crypto').randomBytes(48).t
 | `pnpm start:dev` | Run with watch mode |
 | `pnpm build` | Compile to `dist/` |
 | `pnpm start:prod` | Run compiled app |
-| `pnpm lint` | ESLint |
+| `pnpm lint` | oxlint (type-aware) |
+| `pnpm format` | Prettier |
 | `pnpm test` | Unit tests |
 | `pnpm test:e2e` | End-to-end tests |
 | `pnpm prisma migrate dev` | Create and apply a migration locally |

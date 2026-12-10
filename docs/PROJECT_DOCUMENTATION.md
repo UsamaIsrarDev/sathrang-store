@@ -2,7 +2,7 @@
 
 The map of all documentation for Sathrang Store: what exists, where it lives, who it is for, and the rules for keeping it correct. For a short introduction to the project and how to run it, read the root [README](../README.md) first.
 
-> **Status:** foundation phase. Everything is design documentation; no application code exists yet. Documents are updated in the same pull request as the change they describe.
+> **Status:** foundation phase. The NestJS scaffold exists in `sathrang-api/` exactly as the Nest CLI generated it, with no custom code yet; everything else is design documentation. Documents are updated in the same pull request as the change they describe.
 
 ## 1. Project at a glance
 

@@ -170,7 +170,7 @@ flowchart TB
 | Rate limiting | `@nestjs/throttler` with Redis storage |
 | API docs | Swagger at `/api/docs` (disabled or protected in production) |
 | Testing | Jest unit tests for services, Supertest e2e with a test database, Playwright for key user flows |
-| Code quality | ESLint, Prettier, TypeScript strict, Husky + lint-staged on commit |
+| Code quality | oxlint, Prettier, TypeScript strict, Husky + lint-staged on commit |
 | CI | GitHub Actions: install, lint, typecheck, test, build on every pull request |
 
 ## 9. Environments
@@ -196,5 +196,7 @@ Hosting is **not decided yet**. Requirements: a long-running Node process (not s
 | 7 | Refresh token in httpOnly cookie, access token in memory | Protects tokens from XSS theft |
 | 8 | Two separate apps, not one framework | Clear boundary; API can serve a mobile app later |
 | 9 | English first, i18n and wholesale pricing later | Keep the first release small; schema leaves room (translation tables, price tiers) |
+| 10 | Generate the backend with the Nest CLI and commit it untouched before any change | `git diff` then shows exactly what we changed; the command is in [README](../README.md#bootstrap) |
+| 11 | Keep oxlint (the Nest 12 CLI default) for the API instead of switching to ESLint | Faster, type-aware, no extra setup; the client may still use ESLint |
 
 Add a row here for every important decision, with the reason.
