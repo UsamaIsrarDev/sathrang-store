@@ -145,6 +145,14 @@ Rules: email unique and lowercased; password at least 10 characters. Response `2
 
 **POST `/auth/login`** body `{ "email", "password" }`. Response `200` as above. Wrong credentials give `401 UNAUTHORIZED` with the same message for unknown email and wrong password.
 
+> **Status (`built`):** `POST /auth/register` and `POST /auth/login` work and return the user and an access token (15 minutes by default). Both are limited to 5 requests per minute per IP, each route with its own counter. The refresh cookie, `/auth/refresh`, logout and the password endpoints come in later branches, so no cookie is set yet.
+>
+> - The role is always `CUSTOMER` on registration. A body with `role`, `status` or any other unknown field is rejected with `422`.
+> - The email is trimmed and lowercased before it is stored or compared. A duplicate email returns `409 CONFLICT`.
+> - Password length is 10 to 128 characters on register. Login only requires a non-empty password, so older accounts are never locked out by a newer rule.
+> - A suspended user who enters the right password gets `403 FORBIDDEN`. A wrong password or unknown email always gives the same `401`.
+> - Every route needs a valid access token unless the code marks it `@Public()`. The token only carries the user id: role and status are read from the database on each request, so a suspension or role change applies at once. Routes with `@Roles(...)` answer `403` to other roles.
+
 **POST `/auth/refresh`** no body. Returns `{ "data": { "accessToken": "eyJ..." } }` and sets a new refresh cookie. A reused (already rotated) refresh token revokes the whole session family.
 
 ---
