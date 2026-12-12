@@ -11,10 +11,12 @@ import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from './../src/app.module';
+import { Public } from './../src/modules/auth/decorators/public.decorator';
 import { configureApp } from './../src/app.setup';
 import { PrismaService } from './../src/prisma/prisma.service';
 
 // Only exists in this test, to exercise the global filter and interceptor.
+@Public()
 @Controller('probe')
 class ProbeController {
   @Get('ok')
