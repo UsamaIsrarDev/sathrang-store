@@ -1,4 +1,5 @@
 import { Controller, Get, HttpStatus } from '@nestjs/common';
+import { SkipThrottle } from '@nestjs/throttler';
 import { RawResponse } from '../../common/decorators/raw-response.decorator';
 import { RawResponseException } from '../../common/exceptions/raw-response.exception';
 import { HealthService, type ServiceState } from './health.service';
@@ -11,6 +12,8 @@ export interface HealthStatus {
 
 // Uptime monitors read this endpoint, so it keeps its own body instead of the
 // standard `{ data }` and error shapes.
+// Monitors poll this endpoint often, so it is not rate limited.
+@SkipThrottle()
 @RawResponse()
 @Controller('health')
 export class HealthController {
