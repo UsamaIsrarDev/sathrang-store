@@ -17,8 +17,16 @@ describe('PrismaService', () => {
   });
 
   it('refuses to be created without DATABASE_URL', () => {
-    const config = new ConfigService({});
-    expect(() => new PrismaService(config)).toThrow(/DATABASE_URL/);
+    const original = process.env['DATABASE_URL'];
+    delete process.env['DATABASE_URL'];
+    try {
+      const config = new ConfigService({});
+      expect(() => new PrismaService(config)).toThrow(/DATABASE_URL/);
+    } finally {
+      if (original !== undefined) {
+        process.env['DATABASE_URL'] = original;
+      }
+    }
   });
 
   it('disconnects when the app shuts down', async () => {
