@@ -3,3 +3,5 @@
 process.env.NODE_ENV = 'test';
 process.env.PORT = '4000';
 process.env.CLIENT_URL = 'http://localhost:3000';
+process.env.DATABASE_URL =
+  'postgresql://sathrang:sathrang_dev_password@localhost:5432/sathrang';
