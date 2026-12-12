@@ -3,7 +3,8 @@ import { NodeEnv, validate } from './env.validation';
 // A valid base. Each test adds or changes only what it wants to check.
 const DATABASE_URL =
   'postgresql://sathrang:sathrang_dev_password@localhost:5432/sathrang';
-const base = { DATABASE_URL };
+const JWT_ACCESS_SECRET = 'test-only-secret-that-is-at-least-32-chars';
+const base = { DATABASE_URL, JWT_ACCESS_SECRET };
 
 describe('validate (environment variables)', () => {
   it('applies defaults when nothing is set', () => {
@@ -90,5 +91,89 @@ describe('validate (environment variables)', () => {
     }
     expect(message).toContain('DATABASE_URL must be a PostgreSQL');
     expect(message).not.toContain('secret-pass');
+  });
+
+  describe('authentication settings', () => {
+    it('applies the auth defaults', () => {
+      const env = validate({ ...base });
+      expect(env.JWT_ACCESS_TTL_SECONDS).toBe(900);
+      expect(env.REFRESH_TOKEN_TTL_DAYS).toBe(30);
+      expect(env.COOKIE_SAME_SITE).toBe('lax');
+      expect(env.TRUST_PROXY_HOPS).toBe(0);
+    });
+
+    it('requires JWT_ACCESS_SECRET', () => {
+      expect(() => validate({ DATABASE_URL })).toThrow(
+        /JWT_ACCESS_SECRET must be a secret of at least 32 characters/,
+      );
+    });
+
+    it('rejects a short JWT_ACCESS_SECRET without printing it', () => {
+      let message = '';
+      try {
+        validate({ DATABASE_URL, JWT_ACCESS_SECRET: 'tiny-secret-value' });
+      } catch (error) {
+        message = (error as Error).message;
+      }
+
+      expect(message).toContain('JWT_ACCESS_SECRET');
+      expect(message).not.toContain('tiny-secret-value');
+    });
+
+    it('rejects a JWT_ACCESS_SECRET with spaces', () => {
+      expect(() =>
+        validate({
+          ...base,
+          JWT_ACCESS_SECRET: 'a secret with spaces '.repeat(3),
+        }),
+      ).toThrow(/JWT_ACCESS_SECRET/);
+    });
+
+    it('converts and bounds the token lifetimes', () => {
+      const env = validate({
+        ...base,
+        JWT_ACCESS_TTL_SECONDS: '600',
+        REFRESH_TOKEN_TTL_DAYS: '7',
+      });
+      expect(env.JWT_ACCESS_TTL_SECONDS).toBe(600);
+      expect(env.REFRESH_TOKEN_TTL_DAYS).toBe(7);
+      expect(() => validate({ ...base, JWT_ACCESS_TTL_SECONDS: '10' })).toThrow(
+        /Invalid environment variables/,
+      );
+      expect(() =>
+        validate({ ...base, REFRESH_TOKEN_TTL_DAYS: '365' }),
+      ).toThrow(/Invalid environment variables/);
+    });
+
+    it('rejects an unknown COOKIE_SAME_SITE', () => {
+      expect(() => validate({ ...base, COOKIE_SAME_SITE: 'maybe' })).toThrow(
+        /Invalid environment variables/,
+      );
+    });
+
+    it('allows COOKIE_SAME_SITE=none only in production', () => {
+      expect(() => validate({ ...base, COOKIE_SAME_SITE: 'none' })).toThrow(
+        /COOKIE_SAME_SITE=none needs NODE_ENV=production/,
+      );
+      const env = validate({
+        ...base,
+        NODE_ENV: 'production',
+        CLIENT_URL: 'https://shop.example.com',
+        COOKIE_SAME_SITE: 'none',
+      });
+      expect(env.COOKIE_SAME_SITE).toBe('none');
+    });
+
+    it('bounds TRUST_PROXY_HOPS', () => {
+      expect(
+        validate({ ...base, TRUST_PROXY_HOPS: '1' }).TRUST_PROXY_HOPS,
+      ).toBe(1);
+      expect(() => validate({ ...base, TRUST_PROXY_HOPS: '-1' })).toThrow(
+        /Invalid environment variables/,
+      );
+      expect(() => validate({ ...base, TRUST_PROXY_HOPS: '9' })).toThrow(
+        /Invalid environment variables/,
+      );
+    });
   });
 });

@@ -9,6 +9,7 @@ export interface AppConfig {
   nodeEnv: EnvironmentVariables['NODE_ENV'];
   port: number;
   clientUrl: string;
+  trustProxyHops: number;
 }
 
 export const appConfig = registerAs('app', (): AppConfig => {
@@ -17,5 +18,6 @@ export const appConfig = registerAs('app', (): AppConfig => {
     nodeEnv: env.NODE_ENV,
     port: env.PORT,
     clientUrl: env.CLIENT_URL as string,
+    trustProxyHops: env.TRUST_PROXY_HOPS,
   };
 });

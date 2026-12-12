@@ -1,0 +1,41 @@
+import { authConfig, REFRESH_COOKIE_NAME } from './auth.config';
+
+const SECRET = 'test-only-secret-that-is-at-least-32-chars';
+
+describe('authConfig', () => {
+  const original = { ...process.env };
+
+  afterEach(() => {
+    process.env = { ...original };
+  });
+
+  function load(values: Record<string, string>) {
+    process.env = {
+      DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
+      JWT_ACCESS_SECRET: SECRET,
+      ...values,
+    };
+    return authConfig();
+  }
+
+  it('reads the validated settings', () => {
+    expect(load({})).toEqual({
+      accessSecret: SECRET,
+      accessTtlSeconds: 900,
+      refreshTtlDays: 30,
+      refreshCookie: {
+        name: REFRESH_COOKIE_NAME,
+        sameSite: 'lax',
+        secure: false,
+      },
+    });
+  });
+
+  it('makes the refresh cookie Secure in production', () => {
+    const config = load({
+      NODE_ENV: 'production',
+      CLIENT_URL: 'https://shop.example.com',
+    });
+    expect(config.refreshCookie.secure).toBe(true);
+  });
+});
