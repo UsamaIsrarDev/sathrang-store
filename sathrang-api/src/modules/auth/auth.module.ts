@@ -7,6 +7,7 @@ import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JWT_ALGORITHM } from './guards/jwt-auth.guard';
 import { PasswordService } from './password.service';
+import { SessionsService } from './sessions.service';
 
 /**
  * The global guards (`JwtAuthGuard`, `RolesGuard`) are registered in
@@ -32,7 +33,7 @@ import { PasswordService } from './password.service';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, PasswordService],
+  providers: [AuthService, PasswordService, SessionsService],
   exports: [JwtModule, UsersModule],
 })
 export class AuthModule {}

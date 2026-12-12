@@ -8,6 +8,7 @@ import type { User } from '../../generated/prisma/client';
 import type { UsersService } from '../users/users.service';
 import { AuthService } from './auth.service';
 import type { PasswordService } from './password.service';
+import type { SessionsService } from './sessions.service';
 
 const dbUser: User = {
   id: 'user-1',
@@ -32,6 +33,17 @@ describe('AuthService', () => {
     verifyDummy: jest.fn(),
   };
   const jwt = { signAsync: jest.fn() };
+  const sessions = {
+    create: jest.fn(),
+    rotate: jest.fn(),
+    revokeByToken: jest.fn(),
+    revokeAllForUser: jest.fn(),
+  };
+  const refresh = {
+    token: 'refresh-secret',
+    expiresAt: new Date('2027-01-12'),
+  };
+  const meta = { userAgent: 'Jest', ip: '203.0.113.7' };
   let service: AuthService;
 
   beforeEach(() => {
@@ -39,10 +51,12 @@ describe('AuthService', () => {
     jwt.signAsync.mockResolvedValue('signed.jwt.token');
     passwords.hash.mockResolvedValue('new-hash');
     passwords.verifyDummy.mockResolvedValue(false);
+    sessions.create.mockResolvedValue(refresh);
     service = new AuthService(
       users as unknown as UsersService,
       passwords as unknown as PasswordService,
       jwt as unknown as JwtService,
+      sessions as unknown as SessionsService,
     );
   });
 
@@ -57,7 +71,7 @@ describe('AuthService', () => {
     it('stores the hash (not the password) and returns a public user', async () => {
       users.create.mockResolvedValue(dbUser);
 
-      const result = await service.register(dto);
+      const result = await service.register(dto, meta);
 
       expect(users.create).toHaveBeenCalledWith(
         expect.objectContaining({ passwordHash: 'new-hash' }),
@@ -75,13 +89,15 @@ describe('AuthService', () => {
           role: 'CUSTOMER',
         },
         accessToken: 'signed.jwt.token',
+        refresh,
       });
+      expect(sessions.create).toHaveBeenCalledWith('user-1', meta);
     });
 
     it('never passes a role to the database', async () => {
       users.create.mockResolvedValue(dbUser);
 
-      await service.register({ ...dto, role: 'ADMIN' } as typeof dto);
+      await service.register({ ...dto, role: 'ADMIN' } as typeof dto, meta);
 
       const [data] = users.create.mock.calls[0] as [Record<string, unknown>];
       expect(data).not.toHaveProperty('role');
@@ -92,7 +108,7 @@ describe('AuthService', () => {
         Object.assign(new Error(), { code: 'P2002' }),
       );
 
-      await expect(service.register(dto)).rejects.toBeInstanceOf(
+      await expect(service.register(dto, meta)).rejects.toBeInstanceOf(
         ConflictException,
       );
     });
@@ -101,7 +117,7 @@ describe('AuthService', () => {
       const boom = new Error('connection lost');
       users.create.mockRejectedValue(boom);
 
-      await expect(service.register(dto)).rejects.toBe(boom);
+      await expect(service.register(dto, meta)).rejects.toBe(boom);
     });
   });
 
@@ -112,7 +128,7 @@ describe('AuthService', () => {
       users.findByEmail.mockResolvedValue(dbUser);
       passwords.verify.mockResolvedValue(true);
 
-      const result = await service.login(dto);
+      const result = await service.login(dto, meta);
 
       expect(passwords.verify).toHaveBeenCalledWith(
         'stored-hash',
@@ -120,22 +136,25 @@ describe('AuthService', () => {
       );
       expect(result.accessToken).toBe('signed.jwt.token');
       expect(result.user.id).toBe('user-1');
+      expect(result.refresh).toBe(refresh);
+      expect(sessions.create).toHaveBeenCalledWith('user-1', meta);
     });
 
     it('rejects a wrong password with 401', async () => {
       users.findByEmail.mockResolvedValue(dbUser);
       passwords.verify.mockResolvedValue(false);
 
-      await expect(service.login(dto)).rejects.toBeInstanceOf(
+      await expect(service.login(dto, meta)).rejects.toBeInstanceOf(
         UnauthorizedException,
       );
       expect(jwt.signAsync).not.toHaveBeenCalled();
+      expect(sessions.create).not.toHaveBeenCalled();
     });
 
     it('does the same hashing work for an unknown email', async () => {
       users.findByEmail.mockResolvedValue(null);
 
-      await expect(service.login(dto)).rejects.toThrow(
+      await expect(service.login(dto, meta)).rejects.toThrow(
         'Invalid email or password',
       );
       expect(passwords.verifyDummy).toHaveBeenCalledWith(dto.password);
@@ -146,7 +165,7 @@ describe('AuthService', () => {
       users.findByEmail.mockResolvedValue({ ...dbUser, status: 'SUSPENDED' });
       passwords.verify.mockResolvedValue(true);
 
-      await expect(service.login(dto)).rejects.toBeInstanceOf(
+      await expect(service.login(dto, meta)).rejects.toBeInstanceOf(
         ForbiddenException,
       );
     });
@@ -155,9 +174,55 @@ describe('AuthService', () => {
       users.findByEmail.mockResolvedValue({ ...dbUser, status: 'SUSPENDED' });
       passwords.verify.mockResolvedValue(false);
 
-      await expect(service.login(dto)).rejects.toBeInstanceOf(
+      await expect(service.login(dto, meta)).rejects.toBeInstanceOf(
         UnauthorizedException,
       );
+    });
+  });
+  describe('refresh', () => {
+    it('signs a new access token for the user of the rotated session', async () => {
+      const next = { token: 'next-secret', expiresAt: new Date('2027-01-13') };
+      sessions.rotate.mockResolvedValue({ userId: 'user-1', refresh: next });
+
+      const result = await service.refresh('old-secret', meta);
+
+      expect(sessions.rotate).toHaveBeenCalledWith('old-secret', meta);
+      expect(jwt.signAsync).toHaveBeenCalledWith({ sub: 'user-1' });
+      expect(result).toEqual({
+        accessToken: 'signed.jwt.token',
+        refresh: next,
+      });
+    });
+
+    it('passes a rejected token on as the error', async () => {
+      const rejected = new UnauthorizedException();
+      sessions.rotate.mockRejectedValue(rejected);
+
+      await expect(service.refresh('old-secret', meta)).rejects.toBe(rejected);
+      expect(jwt.signAsync).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('logout', () => {
+    it('revokes the session of the given token', async () => {
+      await service.logout('user-1', 'refresh-secret');
+
+      expect(sessions.revokeByToken).toHaveBeenCalledWith(
+        'user-1',
+        'refresh-secret',
+      );
+    });
+
+    it('does nothing in the database without a token', async () => {
+      await service.logout('user-1', undefined);
+
+      expect(sessions.revokeByToken).not.toHaveBeenCalled();
+    });
+
+    it('revokes every session on logout-all', async () => {
+      await service.logoutAll('user-1');
+
+      expect(sessions.revokeAllForUser).toHaveBeenCalledWith('user-1');
     });
   });
 });

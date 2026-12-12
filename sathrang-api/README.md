@@ -67,7 +67,8 @@ What has been built so far on the way to roadmap step 1. Each row is one branch 
 | Cookie parser, rate limit (100 requests a minute per IP) and validated auth settings | `chore/auth-config` | done on the branch |
 | Prisma schema for auth and catalog models, first migration (`init_auth_catalog`) | `chore/prisma-schema` | done on the branch |
 | Seed data: admin user, brands, categories, sample products (`pnpm prisma db seed`) | `chore/prisma-seed` | done on the branch |
-| Users module, `POST /auth/register` and `/auth/login` (5 a minute per IP), global `JwtAuthGuard` with `@Public()`, `RolesGuard` with `@Roles()`, `@CurrentUser()` | `feat/auth-register-login` | done on the branch |
+| Users module, `POST /auth/register` and `/auth/login` (5 a minute per IP), global `JwtAuthGuard` with `@Public()`, `RolesGuard` with `@Roles()`, `@CurrentUser()` | `feat/auth-register-login` | done |
+| Refresh cookie and sessions: `/auth/refresh` with rotation and reuse detection, `/auth/logout`, `/auth/logout-all` (migration `add_session_family`) | `feat/auth-refresh-sessions` | done on the branch |
 
 ## Folder structure
 

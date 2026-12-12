@@ -145,7 +145,7 @@ Rules: email unique and lowercased; password at least 10 characters. Response `2
 
 **POST `/auth/login`** body `{ "email", "password" }`. Response `200` as above. Wrong credentials give `401 UNAUTHORIZED` with the same message for unknown email and wrong password.
 
-> **Status (`built`):** `POST /auth/register` and `POST /auth/login` work and return the user and an access token (15 minutes by default). Both are limited to 5 requests per minute per IP, each route with its own counter. The refresh cookie, `/auth/refresh`, logout and the password endpoints come in later branches, so no cookie is set yet.
+> **Status (`built`):** `POST /auth/register` and `POST /auth/login` work and return the user and an access token (15 minutes by default). Both are limited to 5 requests per minute per IP, each route with its own counter. Register and login also set the refresh cookie. `/auth/refresh`, `/auth/logout` and `/auth/logout-all` work too. The password endpoints (`forgot-password`, `reset-password`, `change-password`) come in a later branch.
 >
 > - The role is always `CUSTOMER` on registration. A body with `role`, `status` or any other unknown field is rejected with `422`.
 > - The email is trimmed and lowercased before it is stored or compared. A duplicate email returns `409 CONFLICT`.
@@ -154,6 +154,14 @@ Rules: email unique and lowercased; password at least 10 characters. Response `2
 > - Every route needs a valid access token unless the code marks it `@Public()`. The token only carries the user id: role and status are read from the database on each request, so a suspension or role change applies at once. Routes with `@Roles(...)` answer `403` to other roles.
 
 **POST `/auth/refresh`** no body. Returns `{ "data": { "accessToken": "eyJ..." } }` and sets a new refresh cookie. A reused (already rotated) refresh token revokes the whole session family.
+
+> **Status (`built`):** the refresh token is a random value in the `refresh_token` cookie (`HttpOnly`, `Secure` in production, `SameSite` from `COOKIE_SAME_SITE`, path `/api/v1/auth`, so the browser sends it only to the auth routes). It is never in a response body, and only its hash is stored.
+>
+> - **Rotation:** every refresh retires the cookie's token and sets a new one. The lifetime is `REFRESH_TOKEN_TTL_DAYS`, counted again from each refresh.
+> - **Reuse:** presenting a token that was already retired (or logged out) revokes the whole session family, meaning that login and everything refreshed from it. The user logs in again on that device. Other devices keep their own sessions. A refresh that arrives twice at the same moment counts as reuse, so a client must send one refresh at a time (a single in-flight request shared by all tabs).
+> - **Errors:** every refresh failure is `401 UNAUTHORIZED` with the same message, and the cookie is cleared. A suspended user's family is revoked.
+>
+> **POST `/auth/logout`** (Customer, `204`) revokes the session of the cookie, only if it belongs to the user in the access token, and clears the cookie. **POST `/auth/logout-all`** (Customer, `204`) revokes every session of the user. Both need a valid access token, and an access token that was already issued stays valid until it expires (15 minutes by default).
 
 ---
 

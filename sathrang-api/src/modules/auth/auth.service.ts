@@ -11,10 +11,26 @@ import type { AccessTokenPayload, PublicUser } from './auth.types';
 import type { LoginDto } from './dto/login.dto';
 import type { RegisterDto } from './dto/register.dto';
 import { PasswordService } from './password.service';
+import {
+  SessionsService,
+  type IssuedRefreshToken,
+  type SessionMeta,
+} from './sessions.service';
 
+/** What the client receives in the response body. */
 export interface AuthResult {
   user: PublicUser;
   accessToken: string;
+}
+
+/** The body plus the refresh token, which the controller puts in a cookie. */
+export interface AuthSession extends AuthResult {
+  refresh: IssuedRefreshToken;
+}
+
+export interface RefreshedSession {
+  accessToken: string;
+  refresh: IssuedRefreshToken;
 }
 
 // Same text for an unknown email and a wrong password, on purpose.
@@ -47,10 +63,11 @@ export class AuthService {
     private readonly users: UsersService,
     private readonly passwords: PasswordService,
     private readonly jwt: JwtService,
+    private readonly sessions: SessionsService,
   ) {}
 
   /** Creates a customer. The role is never taken from the request. */
-  async register(dto: RegisterDto): Promise<AuthResult> {
+  async register(dto: RegisterDto, meta: SessionMeta): Promise<AuthSession> {
     const passwordHash = await this.passwords.hash(dto.password);
 
     let user: User;
@@ -74,10 +91,10 @@ export class AuthService {
       throw error;
     }
 
-    return this.result(user);
+    return this.start(user, meta);
   }
 
-  async login(dto: LoginDto): Promise<AuthResult> {
+  async login(dto: LoginDto, meta: SessionMeta): Promise<AuthSession> {
     const user = await this.users.findByEmail(dto.email);
 
     const passwordMatches = user
@@ -93,14 +110,39 @@ export class AuthService {
       throw new ForbiddenException('This account is suspended');
     }
 
-    return this.result(user);
+    return this.start(user, meta);
   }
 
-  private async result(user: User): Promise<AuthResult> {
-    const payload: AccessTokenPayload = { sub: user.id };
+  /** Trades a refresh token for a new access token and a new refresh token. */
+  async refresh(token: string, meta: SessionMeta): Promise<RefreshedSession> {
+    const { userId, refresh } = await this.sessions.rotate(token, meta);
+    return { accessToken: await this.signAccessToken(userId), refresh };
+  }
+
+  /** Ends the session of the cookie's token, when it belongs to this user. */
+  async logout(
+    userId: string,
+    refreshToken: string | undefined,
+  ): Promise<void> {
+    if (refreshToken) {
+      await this.sessions.revokeByToken(userId, refreshToken);
+    }
+  }
+
+  logoutAll(userId: string): Promise<void> {
+    return this.sessions.revokeAllForUser(userId);
+  }
+
+  private async start(user: User, meta: SessionMeta): Promise<AuthSession> {
     return {
       user: toPublicUser(user),
-      accessToken: await this.jwt.signAsync(payload),
+      accessToken: await this.signAccessToken(user.id),
+      refresh: await this.sessions.create(user.id, meta),
     };
+  }
+
+  private signAccessToken(userId: string): Promise<string> {
+    const payload: AccessTokenPayload = { sub: userId };
+    return this.jwt.signAsync(payload);
   }
 }
