@@ -5,6 +5,7 @@ import { IsInt, IsNotEmpty, IsString, Min } from 'class-validator';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from './../src/app.module';
+import { Public } from './../src/modules/auth/decorators/public.decorator';
 import { configureApp } from './../src/app.setup';
 
 class CreateItemDto {
@@ -18,6 +19,7 @@ class CreateItemDto {
 }
 
 // Only exists in this test, to exercise the global ValidationPipe.
+@Public()
 @Controller('items')
 class ItemsTestController {
   @Post()

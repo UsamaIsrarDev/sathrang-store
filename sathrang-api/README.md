@@ -67,6 +67,7 @@ What has been built so far on the way to roadmap step 1. Each row is one branch 
 | Cookie parser, rate limit (100 requests a minute per IP) and validated auth settings | `chore/auth-config` | done on the branch |
 | Prisma schema for auth and catalog models, first migration (`init_auth_catalog`) | `chore/prisma-schema` | done on the branch |
 | Seed data: admin user, brands, categories, sample products (`pnpm prisma db seed`) | `chore/prisma-seed` | done on the branch |
+| Users module, `POST /auth/register` and `/auth/login` (5 a minute per IP), global `JwtAuthGuard` with `@Public()`, `RolesGuard` with `@Roles()`, `@CurrentUser()` | `feat/auth-register-login` | done on the branch |
 
 ## Folder structure
 
@@ -81,14 +82,14 @@ sathrang-api/
     app.module.ts
     config/                env validation, typed config
     common/
-      decorators/          @Roles(), @CurrentUser(), @Public()
-      guards/              JwtAuthGuard, RolesGuard
       filters/             AllExceptionsFilter (one error format)
       interceptors/        response wrapper, logging
       dto/                 PaginationDto and shared DTOs
     prisma/                PrismaModule, PrismaService
     modules/
-      auth/  users/  brands/  categories/  products/  variants/
+      auth/                controller, service, DTOs, JwtAuthGuard, RolesGuard,
+                           @Public(), @Roles(), @CurrentUser()
+      users/  brands/  categories/  products/  variants/
       media/  cart/  wishlist/  orders/  payments/  coupons/
       reviews/  content/  inventory/  mail/  health/
   test/                    e2e tests
