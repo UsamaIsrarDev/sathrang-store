@@ -45,6 +45,15 @@ erDiagram
 
 Type notation: `?` optional, `[]` list. All ids are `String` UUIDs unless stated.
 
+Models are added to `schema.prisma` in small steps, each in its own migration, together with the roadmap step that needs them. Sections 3.1 and 3.2 describe the first migration; the other sections are the blueprint for the later ones.
+
+| Migration | Models | Roadmap step | Status |
+| --- | --- | --- | --- |
+| `init_auth_catalog` | User, Session, PasswordResetToken, Address, Brand, Category, Product, ProductVariant, ProductImage, StockMovement | 1 (schema), used from 2 and 3 | done on the branch |
+| cart | Cart, CartItem, WishlistItem | 4 and 5 | planned |
+| orders | Coupon, Order, OrderItem, OrderStatusHistory, Payment (and the foreign key from `StockMovement.orderId` to Order) | 5 and 6 | planned |
+| content | Review (with its rating CHECK), Banner, BlogPost, NewsletterSubscriber, ContactMessage, Setting | 7 | planned |
+
 ### 3.1 Users and authentication
 
 **User**
@@ -96,12 +105,12 @@ Type notation: `?` optional, `[]` list. All ids are `String` UUIDs unless stated
 | `currency` | Char(3) | Default `EUR` |
 | `weightGrams` | Int | For shipping |
 | `stock` | Int | Never below 0 (CHECK) |
-| `lowStockAt` | Int | Threshold for low-stock list |
+| `lowStockAt` | Int | Threshold for low-stock list (default 5) |
 | `isActive`, `position` | | |
 
 **ProductImage**: `productId`, `url`, `alt?`, `position`.
 
-**StockMovement**: `variantId`, `type` (`PURCHASE`, `SALE`, `ADJUSTMENT`, `RETURN`, `RESERVATION_RELEASE`), `quantity` (signed), `note?`, `orderId?`, `userId?` (who did it).
+**StockMovement**: `variantId`, `type` (`PURCHASE`, `SALE`, `ADJUSTMENT`, `RETURN`, `RESERVATION_RELEASE`), `quantity` (signed), `note?`, `orderId?`, `userId?` (who did it; user deleted: set null). A variant that has stock movements cannot be deleted (`Restrict`), so its product is archived instead. `orderId` is a plain column until the Order model exists, then it gets a foreign key.
 
 ### 3.3 Cart and wishlist
 
@@ -157,12 +166,17 @@ Type notation: `?` optional, `[]` list. All ids are `String` UUIDs unless stated
 | `StockMovement(variantId, createdAt)` | Stock history |
 | Unique keys | `User.email`, `Product.slug`, `ProductVariant.sku`, `Brand.slug`, `Category.slug`, `Coupon.code`, `Order.number`, `Payment(provider, providerRef)` |
 
-Constraints Prisma cannot express are added by hand in the first migration SQL:
+Constraints Prisma cannot express are added by hand at the end of the migration SQL that creates the table (`prisma migrate dev --create-only`, edit the file, then apply). In `init_auth_catalog`:
 
 ```sql
-ALTER TABLE "Review"         ADD CONSTRAINT review_rating_range CHECK ("rating" BETWEEN 1 AND 5);
 ALTER TABLE "ProductVariant" ADD CONSTRAINT variant_stock_non_negative CHECK ("stock" >= 0);
 ALTER TABLE "ProductVariant" ADD CONSTRAINT variant_price_non_negative CHECK ("priceCents" >= 0);
+```
+
+In the migration that adds `Review`:
+
+```sql
+ALTER TABLE "Review" ADD CONSTRAINT review_rating_range CHECK ("rating" BETWEEN 1 AND 5);
 ```
 
 Later (search): a GIN index on `to_tsvector('simple', title || ' ' || coalesce(description, ''))` for full-text search.
