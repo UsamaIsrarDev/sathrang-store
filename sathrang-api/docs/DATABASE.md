@@ -49,7 +49,8 @@ Models are added to `schema.prisma` in small steps, each in its own migration, t
 
 | Migration | Models | Roadmap step | Status |
 | --- | --- | --- | --- |
-| `init_auth_catalog` | User, Session, PasswordResetToken, Address, Brand, Category, Product, ProductVariant, ProductImage, StockMovement | 1 (schema), used from 2 and 3 | done on the branch |
+| `init_auth_catalog` | User, Session, PasswordResetToken, Address, Brand, Category, Product, ProductVariant, ProductImage, StockMovement | 1 (schema), used from 2 and 3 | done |
+| `add_session_family` | `Session.familyId` and its index, for refresh token reuse detection | 2 | done on the branch |
 | cart | Cart, CartItem, WishlistItem | 4 and 5 | planned |
 | orders | Coupon, Order, OrderItem, OrderStatusHistory, Payment (and the foreign key from `StockMovement.orderId` to Order) | 5 and 6 | planned |
 | content | Review (with its rating CHECK), Banner, BlogPost, NewsletterSubscriber, ContactMessage, Setting | 7 | planned |
@@ -69,7 +70,7 @@ Models are added to `schema.prisma` in small steps, each in its own migration, t
 | `status` | UserStatus | `ACTIVE` (default), `SUSPENDED` |
 | `emailVerifiedAt` | DateTime? | |
 
-**Session** (refresh tokens): `userId`, `refreshTokenHash` (unique), `userAgent?`, `ip?`, `expiresAt`, `revokedAt?`. Deleted with the user.
+**Session** (refresh tokens): `userId`, `familyId`, `refreshTokenHash` (unique), `userAgent?`, `ip?`, `expiresAt`, `revokedAt?`. One row per refresh token: a refresh retires the row and adds a new one with the same `familyId`, so one login is one family. Deleted with the user.
 
 **PasswordResetToken**: `userId`, `tokenHash` (unique), `expiresAt`, `usedAt?`.
 
@@ -162,6 +163,7 @@ Models are added to `schema.prisma` in small steps, each in its own migration, t
 | `ProductVariant(productId)` | Load variants of a product |
 | `Order(userId)`, `Order(status, placedAt)` | "My orders" and admin filters |
 | `Session(userId)`, `Address(userId)` | Per-user lookups |
+| `Session(familyId)` | Revoking a whole family when a token is reused |
 | `Review(productId, isApproved)` | Product page reviews |
 | `StockMovement(variantId, createdAt)` | Stock history |
 | Unique keys | `User.email`, `Product.slug`, `ProductVariant.sku`, `Brand.slug`, `Category.slug`, `Coupon.code`, `Order.number`, `Payment(provider, providerRef)` |
