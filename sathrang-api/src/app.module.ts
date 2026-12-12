@@ -9,6 +9,9 @@ import { ResponseEnvelopeInterceptor } from './common/interceptors/response-enve
 import { appConfig } from './config/app.config';
 import { authConfig } from './config/auth.config';
 import { validate } from './config/env.validation';
+import { AuthModule } from './modules/auth/auth.module';
+import { JwtAuthGuard } from './modules/auth/guards/jwt-auth.guard';
+import { RolesGuard } from './modules/auth/guards/roles.guard';
 import { HealthModule } from './modules/health/health.module';
 import { PrismaModule } from './prisma/prisma.module';
 
@@ -24,12 +27,17 @@ import { PrismaModule } from './prisma/prisma.module';
     // register, forgot password) get a stricter `@Throttle()` of their own.
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]),
     PrismaModule,
+    AuthModule,
     HealthModule,
   ],
   controllers: [AppController],
   providers: [
     AppService,
+    // Guards run in this order: rate limit first (so a flood is stopped before
+    // any database lookup), then login, then roles.
     { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
     { provide: APP_INTERCEPTOR, useClass: ResponseEnvelopeInterceptor },
   ],
