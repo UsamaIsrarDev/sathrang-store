@@ -64,6 +64,7 @@ What has been built so far on the way to roadmap step 1. Each row is one branch 
 | Required and validated `DATABASE_URL` | `chore/prisma-setup` | done on the branch |
 | `PrismaService` and `PrismaModule` (global, connects on the first query) | `chore/prisma-setup` | done on the branch |
 | Health `db` check (`200` with `db: up`, `503` with `db: down`; `redis` comes with Redis) | `chore/prisma-setup` | done on the branch |
+| Cookie parser, rate limit (100 requests a minute per IP) and validated auth settings | `chore/auth-config` | done on the branch |
 | Prisma schema for auth and catalog models, first migration (`init_auth_catalog`) | `chore/prisma-schema` | done on the branch |
 | Seed data: admin user, brands, categories, sample products (`pnpm prisma db seed`) | `chore/prisma-seed` | done on the branch |
 
@@ -155,7 +156,7 @@ Product list query: `?search=&brand=&category=&minPrice=&maxPrice=&sort=&page=&l
 
 Copy `.env.example` to `.env`. Never commit `.env`.
 
-Today the API reads and validates only `NODE_ENV`, `PORT` and `CLIENT_URL` (see `src/config/env.validation.ts`); the app stops at boot if one is invalid. The other variables below are added to that file when the module that needs them is built.
+Today the API reads and validates `NODE_ENV`, `PORT`, `CLIENT_URL`, `DATABASE_URL` and the authentication settings in the table (see `src/config/env.validation.ts`); the app stops at boot if one is missing or invalid. The other variables below are added to that file when the module that needs them is built.
 
 | Variable | Purpose |
 | --- | --- |
@@ -163,8 +164,11 @@ Today the API reads and validates only `NODE_ENV`, `PORT` and `CLIENT_URL` (see 
 | `PORT` | API port (default `4000`) |
 | `DATABASE_URL` | PostgreSQL connection string |
 | `REDIS_URL` | Redis connection string |
-| `JWT_ACCESS_SECRET` | Access token secret (long random string) |
-| `JWT_REFRESH_SECRET` | Refresh token secret (different from access) |
+| `JWT_ACCESS_SECRET` | Access token secret: required, at least 32 characters, no spaces, no default |
+| `JWT_ACCESS_TTL_SECONDS` | Access token lifetime, 60 to 3600 (default `900`) |
+| `REFRESH_TOKEN_TTL_DAYS` | Login session lifetime, 1 to 90 (default `30`). Refresh tokens are random values stored hashed, not JWTs, so they need no secret |
+| `COOKIE_SAME_SITE` | `lax` (default), `strict` or `none` for the refresh cookie. `none` is only accepted in production, because the cookie must be Secure |
+| `TRUST_PROXY_HOPS` | Reverse proxies in front of the API, 0 to 5 (default `0`). Set it behind a proxy so the rate limiter sees real visitor IPs |
 | `CLIENT_URL` | Allowed CORS origin and redirect base (default `http://localhost:3000`; required when `NODE_ENV=production`) |
 | `STRIPE_SECRET_KEY` | Stripe server key |
 | `STRIPE_WEBHOOK_SECRET` | Stripe webhook signing secret |
