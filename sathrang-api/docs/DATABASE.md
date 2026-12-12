@@ -1,6 +1,6 @@
 # Database
 
-PostgreSQL 16 managed with Prisma 6. The schema file is `sathrang-api/prisma/schema.prisma` (added in roadmap step 1). This document explains the model so you can read the schema quickly and change it safely.
+PostgreSQL 16 managed with Prisma 7. The schema file is `sathrang-api/prisma/schema.prisma` (added in roadmap step 1). This document explains the model so you can read the schema quickly and change it safely.
 
 ## 1. Principles
 

@@ -486,7 +486,7 @@ Stock never changes without a `StockMovement` row. Types: `PURCHASE`, `SALE`, `A
 
 | Method | Path | Access | Purpose |
 | --- | --- | --- | --- |
-| GET | `/health` | Public | `{ "status": "ok", "db": "up", "redis": "up", "uptime": 1234 }` for uptime monitors. Today (`built`) it returns `{ "status": "ok", "uptime": 1234 }`; `db` and `redis` are `planned` and arrive with Prisma and Redis |
+| GET | `/health` | Public | For uptime monitors. Today (`built`): `200 { "status": "ok", "db": "up", "uptime": 1234 }`. When PostgreSQL does not answer within 2 seconds it returns `503 { "status": "error", "db": "down", "uptime": 1234 }`, so a monitor that only checks the status code raises an alert. `redis` is `planned` and arrives with Redis |
 | GET | `/` | Public | API info: `{ "name": "Sathrang API", "version": "v1", "environment": "development" }` |
 
 ---

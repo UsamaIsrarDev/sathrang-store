@@ -2,7 +2,7 @@
 
 NestJS + TypeScript REST API for the Sathrang store, backed by PostgreSQL through Prisma.
 
-> **Status:** foundation in progress. The project started as the untouched Nest CLI scaffold (see [Bootstrap](#bootstrap)) and now has validated config, the `/api/v1` prefix, CORS, validation, an info endpoint and a health endpoint. The rest of this file is still the blueprint and is updated as each module is merged.
+> **Status:** foundation in progress. The project started as the untouched Nest CLI scaffold (see [Bootstrap](#bootstrap)) and now has validated config, the `/api/v1` prefix, CORS, validation, an info endpoint, a Prisma database client and a health endpoint that checks the database. The rest of this file is still the blueprint and is updated as each module is merged.
 
 Backend docs: [API contract](docs/API.md), [database model](docs/DATABASE.md), [architecture](docs/ARCHITECTURE.md), [old project reference](../docs/OLD_PROJECT.md). Project-level map: [../docs/PROJECT_DOCUMENTATION.md](../docs/PROJECT_DOCUMENTATION.md).
 
@@ -13,7 +13,7 @@ Backend docs: [API contract](docs/API.md), [database model](docs/DATABASE.md), [
 | Framework | NestJS 12 (Node.js 24+) |
 | Language | TypeScript (strict mode) |
 | Database | PostgreSQL 16 |
-| ORM | Prisma 6 |
+| ORM | Prisma 7 (with the `@prisma/adapter-pg` driver adapter) |
 | Validation | class-validator and class-transformer, global `ValidationPipe` |
 | Auth | JWT access token (15 min) + rotating refresh token in an httpOnly cookie |
 | Docs | Swagger at `/api/docs` |
@@ -57,10 +57,14 @@ What has been built so far on the way to roadmap step 1. Each row is one branch 
 | Docs for the scaffold (command, `@parcel/watcher`, tooling) | `chore/api-foundation` | done |
 | Validated environment config (`NODE_ENV`, `PORT`, `CLIENT_URL`) and `.env.example` | `chore/api-config-health` | done |
 | `/api/v1` prefix, CORS and global `ValidationPipe` (422) | `chore/api-app-setup` | done |
-| `GET /api/v1` info and `GET /api/v1/health` (`db` and `redis` checks come with Prisma and Redis) | `chore/api-info-health` | done on the branch |
+| `GET /api/v1` info and `GET /api/v1/health` | `chore/api-info-health` | done |
 | Remove `AGENTS.md`, `@nestjs/mau` and the `deploy` script | `chore/api-info-health` | done on the branch |
-| `docker-compose.yml` with PostgreSQL 16 and Redis | `chore/docker-compose` | done on the branch |
-| Prisma setup, first migration and seed | not started | planned |
+| `docker-compose.yml` with PostgreSQL 16 and Redis | `chore/docker-compose` | done |
+| Prisma 7 with the PostgreSQL adapter and `prisma.config.ts` | `chore/prisma-setup` | done on the branch |
+| Required and validated `DATABASE_URL` | `chore/prisma-setup` | done on the branch |
+| `PrismaService` and `PrismaModule` (global, connects on the first query) | `chore/prisma-setup` | done on the branch |
+| Health `db` check (`200` with `db: up`, `503` with `db: down`; `redis` comes with Redis) | `chore/prisma-setup` | done on the branch |
+| First migration and seed | not started | planned |
 
 ## Folder structure
 
