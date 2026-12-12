@@ -78,7 +78,9 @@ docker compose up -d
 cd sathrang-api
 cp .env.example .env
 pnpm install
+pnpm prisma generate      # the generated client is not committed
 pnpm prisma migrate dev
+# set SEED_ADMIN_PASSWORD in .env first (at least 12 characters)
 pnpm prisma db seed
 pnpm start:dev          # http://localhost:4000
 

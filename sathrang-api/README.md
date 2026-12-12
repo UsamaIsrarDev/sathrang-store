@@ -15,7 +15,7 @@ Backend docs: [API contract](docs/API.md), [database model](docs/DATABASE.md), [
 | Database | PostgreSQL 16 |
 | ORM | Prisma 7 (with the `@prisma/adapter-pg` driver adapter) |
 | Validation | class-validator and class-transformer, global `ValidationPipe` |
-| Auth | JWT access token (15 min) + rotating refresh token in an httpOnly cookie |
+| Auth | JWT access token (15 min) + rotating refresh token in an httpOnly cookie; passwords hashed with argon2id (`@node-rs/argon2`) |
 | Docs | Swagger at `/api/docs` |
 | Jobs | BullMQ + Redis (emails, releasing unpaid orders) |
 | Payments | Stripe, PayPal (webhooks) |
@@ -65,7 +65,7 @@ What has been built so far on the way to roadmap step 1. Each row is one branch 
 | `PrismaService` and `PrismaModule` (global, connects on the first query) | `chore/prisma-setup` | done on the branch |
 | Health `db` check (`200` with `db: up`, `503` with `db: down`; `redis` comes with Redis) | `chore/prisma-setup` | done on the branch |
 | Prisma schema for auth and catalog models, first migration (`init_auth_catalog`) | `chore/prisma-schema` | done on the branch |
-| Seed data | not started | planned |
+| Seed data: admin user, brands, categories, sample products (`pnpm prisma db seed`) | `chore/prisma-seed` | done on the branch |
 
 ## Folder structure
 
