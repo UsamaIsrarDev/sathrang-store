@@ -64,7 +64,8 @@ What has been built so far on the way to roadmap step 1. Each row is one branch 
 | Required and validated `DATABASE_URL` | `chore/prisma-setup` | done on the branch |
 | `PrismaService` and `PrismaModule` (global, connects on the first query) | `chore/prisma-setup` | done on the branch |
 | Health `db` check (`200` with `db: up`, `503` with `db: down`; `redis` comes with Redis) | `chore/prisma-setup` | done on the branch |
-| First migration and seed | not started | planned |
+| Prisma schema for auth and catalog models, first migration (`init_auth_catalog`) | `chore/prisma-schema` | done on the branch |
+| Seed data | not started | planned |
 
 ## Folder structure
 
