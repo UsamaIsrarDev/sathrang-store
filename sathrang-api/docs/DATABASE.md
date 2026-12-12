@@ -61,7 +61,7 @@ Models are added to `schema.prisma` in small steps, each in its own migration, t
 | Field | Type | Notes |
 | --- | --- | --- |
 | `email` | String | Unique, stored lowercase |
-| `passwordHash` | String | argon2id or bcrypt hash |
+| `passwordHash` | String | argon2id hash (`@node-rs/argon2`, library defaults) |
 | `firstName`, `lastName` | String | |
 | `phone` | String? | |
 | `country` | Char(2)? | ISO 3166-1 alpha-2 |
@@ -213,14 +213,14 @@ Rules:
 
 ## 7. Seed data
 
-`prisma/seed.ts` creates, in this order:
+`prisma/seed.ts` creates, in this order (the sample data itself is in `prisma/seed-data.ts`):
 
-1. One `ADMIN` user (credentials from environment variables, never hard-coded)
-2. Brands and categories modelled on naturaliimport.com (Incense and Perfumes, Minerals and Jewelry, Crafts and Decoration, Bath and Cosmetics)
-3. Sample products with variants and images
-4. Home banners, one test coupon (`WELCOME10`), default settings
+1. One `ADMIN` user. The credentials come from `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` in `.env` (at least 12 characters), never from the code. The password is stored as an argon2id hash.
+2. 4 brands (made up) and 11 categories modelled on naturaliimport.com: the four top-level ones (Incense and Perfumes, Minerals and Jewelry, Crafts and Decoration, Bath and Cosmetics) with subcategories
+3. 9 sample products (8 published, 1 draft) with 16 variants and placeholder images. Each variant with stock also gets a `PURCHASE` stock movement, so the stock history starts complete
+4. Later, with the migrations that add the models: home banners, one test coupon (`WELCOME10`) and default settings
 
-The seed is safe to run more than once (uses upsert by slug, SKU and code).
+Run it with `pnpm prisma db seed`. It is safe to run more than once: every row is looked up by its unique key (email, slug or SKU) and only created when missing. Existing rows are never changed, so edits made in the admin area, and the admin password, survive a second run. To start from scratch use `pnpm prisma migrate reset` (development only).
 
 ## 8. Backups
 
