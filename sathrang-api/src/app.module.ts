@@ -5,6 +5,7 @@ import { AppService } from './app.service';
 import { appConfig } from './config/app.config';
 import { validate } from './config/env.validation';
 import { HealthModule } from './modules/health/health.module';
+import { PrismaModule } from './prisma/prisma.module';
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import { HealthModule } from './modules/health/health.module';
       load: [appConfig],
       validate,
     }),
+    PrismaModule,
     HealthModule,
   ],
   controllers: [AppController],
