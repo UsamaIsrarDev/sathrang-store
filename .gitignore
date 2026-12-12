@@ -35,3 +35,6 @@ test-results/
 # Local data
 *.sqlite
 docker-data/
+
+# Generated code
+sathrang-api/src/generated/
