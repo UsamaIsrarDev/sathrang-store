@@ -81,7 +81,9 @@ Every error has the same shape:
 | 429 | `TOO_MANY_REQUESTS` | Rate limit exceeded (see `Retry-After`) |
 | 500 | `INTERNAL_ERROR` | Unexpected error (no internal details in production) |
 
-> **Implementation note:** the global exception filter is not built yet. Until it is, errors use Nest's default body (`statusCode`, `message`, `error`), and for `422` the `message` is a list of strings instead of `details`. The shape above is the target.
+> **Status (`built`):** the global exception filter, the `{ data }` wrapper and the request id are implemented. Validation failures return `422 VALIDATION_ERROR` with one `{ field, message }` entry per broken rule in `details` (nested fields use a dotted path such as `address.city`). Every response carries an `X-Request-Id` header with the same value as `requestId` in error bodies. A client may send its own `X-Request-Id` (letters, digits, `.`, `_`, `-`, up to 64 characters); anything else is replaced. Unexpected errors always answer `500 INTERNAL_ERROR` with a generic message; the details are only written to the server log.
+>
+> **Exceptions to the envelope:** `GET /` (API info) and `GET /health` keep their own bodies, because uptime monitors read them. Their errors, such as the health `503`, are not wrapped either.
 
 Business error codes used with 409 or 422: `OUT_OF_STOCK`, `INVALID_COUPON`, `COUPON_EXPIRED`, `EMPTY_CART`, `PAYMENT_FAILED`, `INVALID_STATUS_TRANSITION`.
 

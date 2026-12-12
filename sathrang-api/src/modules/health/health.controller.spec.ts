@@ -1,4 +1,4 @@
-import { ServiceUnavailableException } from '@nestjs/common';
+import { RawResponseException } from '../../common/exceptions/raw-response.exception';
 import { HealthController } from './health.controller';
 import type { HealthService, ServiceState } from './health.service';
 
@@ -24,8 +24,8 @@ describe('HealthController', () => {
       .check()
       .catch((e: unknown) => e);
 
-    expect(error).toBeInstanceOf(ServiceUnavailableException);
-    const exception = error as ServiceUnavailableException;
+    expect(error).toBeInstanceOf(RawResponseException);
+    const exception = error as RawResponseException;
     expect(exception.getStatus()).toBe(503);
     expect(exception.getResponse()).toMatchObject({
       status: 'error',

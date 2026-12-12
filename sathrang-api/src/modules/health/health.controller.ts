@@ -1,4 +1,6 @@
-import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
+import { Controller, Get, HttpStatus } from '@nestjs/common';
+import { RawResponse } from '../../common/decorators/raw-response.decorator';
+import { RawResponseException } from '../../common/exceptions/raw-response.exception';
 import { HealthService, type ServiceState } from './health.service';
 
 export interface HealthStatus {
@@ -7,6 +9,9 @@ export interface HealthStatus {
   uptime: number;
 }
 
+// Uptime monitors read this endpoint, so it keeps its own body instead of the
+// standard `{ data }` and error shapes.
+@RawResponse()
 @Controller('health')
 export class HealthController {
   constructor(private readonly health: HealthService) {}
@@ -25,7 +30,7 @@ export class HealthController {
     };
 
     if (db === 'down') {
-      throw new ServiceUnavailableException(result);
+      throw new RawResponseException(result, HttpStatus.SERVICE_UNAVAILABLE);
     }
     return result;
   }
