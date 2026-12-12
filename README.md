@@ -64,7 +64,7 @@ The two apps are independent packages. Each has its own `package.json` and `.env
 
 > Commands become available as each step of the [roadmap](#roadmap) is merged.
 
-Requirements: Node.js 22 LTS or newer, pnpm, Docker Desktop.
+Requirements: Node.js 24 or newer, pnpm, Docker Desktop.
 
 ```bash
 # 1. clone

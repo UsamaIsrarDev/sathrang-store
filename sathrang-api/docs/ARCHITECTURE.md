@@ -198,5 +198,8 @@ Hosting is **not decided yet**. Requirements: a long-running Node process (not s
 | 9 | English first, i18n and wholesale pricing later | Keep the first release small; schema leaves room (translation tables, price tiers) |
 | 10 | Generate the backend with the Nest CLI and commit it untouched before any change | `git diff` then shows exactly what we changed; the command is in [README](../README.md#bootstrap) |
 | 11 | Keep oxlint (the Nest 12 CLI default) for the API instead of switching to ESLint | Faster, type-aware, no extra setup; the client may still use ESLint |
+| 12 | Node.js 24 or newer | Nest 12 packages are ESM only; Jest needs native `require(esm)`, and the tests fail on Node 22 |
+| 13 | Failed validation returns `422` and unknown fields are rejected (`whitelist` + `forbidNonWhitelisted`) | The API contract keeps `400` for malformed requests; rejecting unknown fields stops clients from sending data (for example `role`) that the server must never accept |
+| 14 | One `configureApp()` function used by `main.ts` and the e2e tests | Tests run with the same prefix, CORS and validation as production |
 
 Add a row here for every important decision, with the reason.
