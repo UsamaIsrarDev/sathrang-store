@@ -2,7 +2,7 @@
 
 NestJS + TypeScript REST API for the Sathrang store, backed by PostgreSQL through Prisma.
 
-> **Status:** scaffold generated. The NestJS project exists exactly as the Nest CLI created it (see [Bootstrap](#bootstrap)). The rest of this file is still the blueprint and is updated as each module is merged.
+> **Status:** foundation in progress. The project started as the untouched Nest CLI scaffold (see [Bootstrap](#bootstrap)) and now has validated config, the `/api/v1` prefix, CORS, validation, an info endpoint and a health endpoint. The rest of this file is still the blueprint and is updated as each module is merged.
 
 Backend docs: [API contract](docs/API.md), [database model](docs/DATABASE.md), [architecture](docs/ARCHITECTURE.md), [old project reference](../docs/OLD_PROJECT.md). Project-level map: [../docs/PROJECT_DOCUMENTATION.md](../docs/PROJECT_DOCUMENTATION.md).
 
@@ -45,12 +45,7 @@ pnpm test:e2e
 
 `pnpm approve-builds @parcel/watcher`: pnpm does not run install scripts of dependencies unless you allow them. `@parcel/watcher` (used by `nest start --watch`) has one, so the first install stops with `ERR_PNPM_IGNORED_BUILDS`. The approval is saved in `pnpm-workspace.yaml` (`allowBuilds`), which must be committed, otherwise `pnpm install` fails again on a fresh clone.
 
-The scaffold differs from the blueprint below. These gaps are being closed step by step:
-
-| Scaffold today | Blueprint |
-| --- | --- |
-| Sample `Hello World!` controller and service (now served at `GET /api/v1`) | `GET /api/v1` info and `GET /api/v1/health` |
-| `AGENTS.md`, `@nestjs/mau` and a `deploy` script | Removed, not used by this project |
+The scaffold has been cleaned up: the sample `Hello World!` controller now serves `GET /api/v1` (API info), `GET /api/v1/health` exists, and `AGENTS.md`, `@nestjs/mau` and the `deploy` script are removed because this project does not use them.
 
 ## Foundation progress
 
@@ -61,9 +56,9 @@ What has been built so far on the way to roadmap step 1. Each row is one branch 
 | Nest CLI scaffold, committed untouched | `chore/backend-project-setup` | done |
 | Docs for the scaffold (command, `@parcel/watcher`, tooling) | `chore/api-foundation` | done |
 | Validated environment config (`NODE_ENV`, `PORT`, `CLIENT_URL`) and `.env.example` | `chore/api-config-health` | done |
-| `/api/v1` prefix, CORS and global `ValidationPipe` (422) | `chore/api-app-setup` | done on the branch |
-| `GET /api/v1` info and `GET /api/v1/health` | `chore/api-app-setup` | next |
-| Remove `AGENTS.md`, `@nestjs/mau` and the `deploy` script | `chore/api-app-setup` | next |
+| `/api/v1` prefix, CORS and global `ValidationPipe` (422) | `chore/api-app-setup` | done |
+| `GET /api/v1` info and `GET /api/v1/health` (`db` and `redis` checks come with Prisma and Redis) | `chore/api-info-health` | done on the branch |
+| Remove `AGENTS.md`, `@nestjs/mau` and the `deploy` script | `chore/api-info-health` | done on the branch |
 | `docker-compose.yml` with PostgreSQL 16 and Redis | `chore/docker-compose` | planned |
 | Prisma setup, first migration and seed | not started | planned |
 

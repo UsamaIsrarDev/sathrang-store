@@ -18,11 +18,20 @@ describe('AppController (e2e)', () => {
     await app.init();
   });
 
-  it('/api/v1 (GET) answers under the global prefix', () => {
+  it('/api/v1 (GET) returns API info under the global prefix', () => {
     return request(app.getHttpServer())
       .get('/api/v1')
       .expect(200)
-      .expect('Hello World!');
+      .expect({ name: 'Sathrang API', version: 'v1', environment: 'test' });
+  });
+
+  it('/api/v1/health (GET) reports ok', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/api/v1/health')
+      .expect(200);
+
+    expect(res.body.status).toBe('ok');
+    expect(typeof res.body.uptime).toBe('number');
   });
 
   it('/ (GET) is not served without the prefix', () => {

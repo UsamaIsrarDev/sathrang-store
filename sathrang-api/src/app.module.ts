@@ -4,6 +4,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { appConfig } from './config/app.config';
 import { validate } from './config/env.validation';
+import { HealthModule } from './modules/health/health.module';
 
 @Module({
   imports: [
@@ -13,6 +14,7 @@ import { validate } from './config/env.validation';
       load: [appConfig],
       validate,
     }),
+    HealthModule,
   ],
   controllers: [AppController],
   providers: [AppService],

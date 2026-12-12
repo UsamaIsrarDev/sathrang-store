@@ -486,7 +486,8 @@ Stock never changes without a `StockMovement` row. Types: `PURCHASE`, `SALE`, `A
 
 | Method | Path | Access | Purpose |
 | --- | --- | --- | --- |
-| GET | `/health` | Public | `{ "status": "ok", "db": "up", "redis": "up", "uptime": 1234 }` for uptime monitors |
+| GET | `/health` | Public | `{ "status": "ok", "db": "up", "redis": "up", "uptime": 1234 }` for uptime monitors. Today (`built`) it returns `{ "status": "ok", "uptime": 1234 }`; `db` and `redis` are `planned` and arrive with Prisma and Redis |
+| GET | `/` | Public | API info: `{ "name": "Sathrang API", "version": "v1", "environment": "development" }` |
 
 ---
 
