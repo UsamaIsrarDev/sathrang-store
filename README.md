@@ -38,7 +38,7 @@ Sathrang is an online shop modelled on the live wholesale site [naturaliimport.c
 | Storefront and admin | Next.js (App Router), TypeScript, React Query |
 | API | NestJS, TypeScript, class-validator, Swagger |
 | Database | PostgreSQL 16 |
-| ORM | Prisma 6 |
+| ORM | Prisma 7 |
 | Cache and jobs | Redis, BullMQ |
 | Payments | Stripe, PayPal |
 | Images | Cloudinary or AWS S3 (to be decided) |

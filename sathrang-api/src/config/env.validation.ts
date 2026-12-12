@@ -5,6 +5,7 @@ import {
   IsInt,
   IsOptional,
   IsUrl,
+  Matches,
   Max,
   Min,
   validateSync,
@@ -32,6 +33,14 @@ export class EnvironmentVariables {
   @IsOptional()
   @IsUrl({ require_tld: false, require_protocol: true })
   CLIENT_URL?: string;
+
+  // Required in every environment: the API cannot work without its database.
+  // The message never prints the value, because it contains the password.
+  @Matches(/^postgres(ql)?:\/\/\S+$/, {
+    message:
+      'DATABASE_URL must be a PostgreSQL connection string (postgresql://user:password@host:port/database)',
+  })
+  DATABASE_URL!: string;
 }
 
 const DEFAULT_CLIENT_URL = 'http://localhost:3000';
