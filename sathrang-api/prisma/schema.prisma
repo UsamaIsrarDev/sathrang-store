@@ -7,3 +7,228 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+// -----------------------------------------------------------------------------
+// Enums
+// -----------------------------------------------------------------------------
+
+enum Role {
+  CUSTOMER
+  MANAGER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum ProductStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum StockMovementType {
+  PURCHASE
+  SALE
+  ADJUSTMENT
+  RETURN
+  RESERVATION_RELEASE
+}
+
+// -----------------------------------------------------------------------------
+// Users and authentication
+// -----------------------------------------------------------------------------
+
+model User {
+  id              String     @id @default(uuid()) @db.Uuid
+  email           String     @unique // stored lowercase by the service
+  passwordHash    String
+  firstName       String
+  lastName        String
+  phone           String?
+  country         String?    @db.Char(2) // ISO 3166-1 alpha-2
+  role            Role       @default(CUSTOMER)
+  status          UserStatus @default(ACTIVE)
+  emailVerifiedAt DateTime?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  sessions            Session[]
+  passwordResetTokens PasswordResetToken[]
+  addresses           Address[]
+  stockMovements      StockMovement[]
+}
+
+// One row per refresh token. Only the hash is stored.
+model Session {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @db.Uuid
+  refreshTokenHash String    @unique
+  userAgent        String?
+  ip               String?
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Address {
+  id                String   @id @default(uuid()) @db.Uuid
+  userId            String   @db.Uuid
+  label             String?
+  fullName          String
+  phone             String?
+  line1             String
+  line2             String?
+  city              String
+  region            String?
+  postalCode        String
+  country           String   @db.Char(2)
+  isDefaultShipping Boolean  @default(false)
+  isDefaultBilling  Boolean  @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// -----------------------------------------------------------------------------
+// Catalog
+// -----------------------------------------------------------------------------
+
+model Brand {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @unique
+  slug        String   @unique
+  description String?
+  logoUrl     String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  products Product[]
+}
+
+model Category {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  slug        String   @unique
+  description String?
+  imageUrl    String?
+  parentId    String?  @db.Uuid
+  position    Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Deleting a parent keeps its children and makes them top-level.
+  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children Category[] @relation("CategoryTree")
+  products Product[]
+
+  @@index([parentId])
+}
+
+model Product {
+  id          String        @id @default(uuid()) @db.Uuid
+  title       String
+  slug        String        @unique
+  description String?
+  origin      String?
+  status      ProductStatus @default(DRAFT)
+  isFeatured  Boolean       @default(false)
+  isNew       Boolean       @default(false)
+  brandId     String?       @db.Uuid
+  categoryId  String        @db.Uuid
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  // A deleted brand leaves its products without a brand. A category that still
+  // has products cannot be deleted.
+  brand    Brand?           @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  category Category         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  variants ProductVariant[]
+  images   ProductImage[]
+
+  @@index([categoryId])
+  @@index([brandId])
+  @@index([status, isFeatured])
+}
+
+// Every product has at least one variant (enforced in ProductsService).
+// The CHECK constraints on stock and priceCents are added by hand in the
+// migration SQL, because Prisma cannot express them.
+model ProductVariant {
+  id             String   @id @default(uuid()) @db.Uuid
+  productId      String   @db.Uuid
+  sku            String   @unique
+  title          String   @default("Default")
+  options        Json? // for example { "size": "50g", "scent": "Rose" }
+  priceCents     Int
+  compareAtCents Int? // original price; a sale when greater than priceCents
+  currency       String   @default("EUR") @db.Char(3)
+  weightGrams    Int      @default(0)
+  stock          Int      @default(0)
+  lowStockAt     Int      @default(5)
+  isActive       Boolean  @default(true)
+  position       Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  product        Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  stockMovements StockMovement[]
+
+  @@index([productId])
+}
+
+model ProductImage {
+  id        String   @id @default(uuid()) @db.Uuid
+  productId String   @db.Uuid
+  url       String
+  alt       String?
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+}
+
+// Audit trail of every stock change. `quantity` is signed.
+// `orderId` becomes a real foreign key when the Order model is added.
+model StockMovement {
+  id        String            @id @default(uuid()) @db.Uuid
+  variantId String            @db.Uuid
+  type      StockMovementType
+  quantity  Int
+  note      String?
+  orderId   String?           @db.Uuid
+  userId    String?           @db.Uuid
+  createdAt DateTime          @default(now())
+
+  // History is never deleted with its variant: archive the product instead.
+  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  user    User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([variantId, createdAt])
+}
