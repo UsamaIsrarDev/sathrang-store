@@ -59,7 +59,7 @@ What has been built so far on the way to roadmap step 1. Each row is one branch 
 | `/api/v1` prefix, CORS and global `ValidationPipe` (422) | `chore/api-app-setup` | done |
 | `GET /api/v1` info and `GET /api/v1/health` (`db` and `redis` checks come with Prisma and Redis) | `chore/api-info-health` | done on the branch |
 | Remove `AGENTS.md`, `@nestjs/mau` and the `deploy` script | `chore/api-info-health` | done on the branch |
-| `docker-compose.yml` with PostgreSQL 16 and Redis | `chore/docker-compose` | planned |
+| `docker-compose.yml` with PostgreSQL 16 and Redis | `chore/docker-compose` | done on the branch |
 | Prisma setup, first migration and seed | not started | planned |
 
 ## Folder structure

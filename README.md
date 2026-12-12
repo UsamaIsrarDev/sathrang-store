@@ -91,6 +91,23 @@ pnpm dev                # http://localhost:3000
 
 **Secrets:** `.env` files are never committed. Only `.env.example` files with empty or fake values are tracked.
 
+### Local services
+
+`docker compose up -d` starts PostgreSQL 16 and Redis 7 for development only. Both listen on `127.0.0.1` (this computer only) and keep their data in Docker volumes.
+
+| Service | Port | Local defaults (fake, development only) |
+| --- | --- | --- |
+| PostgreSQL 16 | 5432 | user `sathrang`, password `sathrang_dev_password`, database `sathrang` |
+| Redis 7 | 6379 | no password |
+
+| Command | Action |
+| --- | --- |
+| `docker compose ps` | Show status (both should say `healthy`) |
+| `docker compose down` | Stop the services, data is kept |
+| `docker compose down -v` | Stop the services and delete all local data |
+
+To change the defaults, set `POSTGRES_USER`, `POSTGRES_PASSWORD` or `POSTGRES_DB` in a `.env` file next to `docker-compose.yml` (it is not committed).
+
 ## Roadmap
 
 | Step | Branch | Done when |
