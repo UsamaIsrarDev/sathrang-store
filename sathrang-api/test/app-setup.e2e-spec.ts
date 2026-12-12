@@ -86,7 +86,7 @@ describe('App setup (e2e)', () => {
         .post('/api/v1/items')
         .send({ name: 'Sage', quantity: 2 })
         .expect(201)
-        .expect({ name: 'Sage', quantity: 2 });
+        .expect({ data: { name: 'Sage', quantity: 2 } });
     });
 
     it('returns 422 when a field is missing or empty', async () => {
@@ -95,7 +95,11 @@ describe('App setup (e2e)', () => {
         .send({ name: '', quantity: 2 })
         .expect(422);
 
-      expect(res.body.message).toContain('name should not be empty');
+      expect(res.body.error).toBe('VALIDATION_ERROR');
+      expect(res.body.details).toContainEqual({
+        field: 'name',
+        message: 'name should not be empty',
+      });
     });
 
     it('returns 422 when a field has the wrong type', () => {
@@ -111,7 +115,10 @@ describe('App setup (e2e)', () => {
         .send({ name: 'Sage', quantity: 2, role: 'ADMIN' })
         .expect(422);
 
-      expect(res.body.message).toContain('property role should not exist');
+      expect(res.body.details).toContainEqual({
+        field: 'role',
+        message: 'property role should not exist',
+      });
     });
   });
 });
