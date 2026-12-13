@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type {
   Address,
+  Brand,
+  Category,
   PasswordResetToken,
   Role,
   Session,
@@ -112,6 +114,8 @@ export function createFakePrisma() {
   const sessions: Session[] = [];
   const resetTokens: PasswordResetToken[] = [];
   const addresses: Address[] = [];
+  const brands: Brand[] = [];
+  const categories: Category[] = [];
 
   const user = {
     create: jest.fn(({ data }: { data: NewUser }) => {
@@ -335,6 +339,43 @@ export function createFakePrisma() {
       return Promise.resolve(addresses.splice(index, 1)[0]);
     }),
   };
+  const brand = {
+    findMany: jest.fn(
+      ({
+        where,
+      }: {
+        where?: { isActive?: boolean };
+        orderBy?: { name: 'asc' };
+      }) =>
+        Promise.resolve(
+          brands
+            .filter(
+              (b) =>
+                where?.isActive === undefined || b.isActive === where.isActive,
+            )
+            .sort((a, b) => a.name.localeCompare(b.name)),
+        ),
+    ),
+    findFirst: jest.fn(
+      ({ where }: { where: { slug: string; isActive?: boolean } }) =>
+        Promise.resolve(
+          brands.find(
+            (b) =>
+              b.slug === where.slug &&
+              (where.isActive === undefined || b.isActive === where.isActive),
+          ) ?? null,
+        ),
+    ),
+  };
+  const category = {
+    findMany: jest.fn(({ where }: { where?: { isActive?: boolean } }) =>
+      Promise.resolve(
+        categories.filter(
+          (c) => where?.isActive === undefined || c.isActive === where.isActive,
+        ),
+      ),
+    ),
+  };
   const $queryRaw = jest.fn().mockResolvedValue([{ '?column?': 1 }]);
 
   return {
@@ -343,6 +384,10 @@ export function createFakePrisma() {
     resetTokens,
     addresses,
     address,
+    brands,
+    brand,
+    categories,
+    category,
     user,
     session,
     passwordResetToken,
@@ -356,14 +401,61 @@ export function createFakePrisma() {
           session: typeof session;
           passwordResetToken: typeof passwordResetToken;
           address: typeof address;
+          brand: typeof brand;
+          category: typeof category;
           $queryRaw: typeof $queryRaw;
         }) => unknown,
       ) =>
         Promise.resolve(
-          callback({ user, session, passwordResetToken, address, $queryRaw }),
+          callback({
+            user,
+            session,
+            passwordResetToken,
+            address,
+            brand,
+            category,
+            $queryRaw,
+          }),
         ),
     ),
   };
 }
 
 export type FakePrisma = ReturnType<typeof createFakePrisma>;
+
+let counter = 0;
+const now = new Date('2026-12-01T00:00:00Z');
+
+/** A brand row with sensible defaults; override what the test cares about. */
+export function makeBrand(change: Partial<Brand> = {}): Brand {
+  counter += 1;
+  return {
+    id: `00000000-0000-4000-8000-${String(counter).padStart(12, '0')}`,
+    name: `Brand ${counter}`,
+    slug: `brand-${counter}`,
+    description: null,
+    logoUrl: null,
+    isActive: true,
+    createdAt: now,
+    updatedAt: now,
+    ...change,
+  };
+}
+
+/** A category row with sensible defaults; override what the test cares about. */
+export function makeCategory(change: Partial<Category> = {}): Category {
+  counter += 1;
+  return {
+    id: `00000000-0000-4000-9000-${String(counter).padStart(12, '0')}`,
+    name: `Category ${counter}`,
+    slug: `category-${counter}`,
+    description: null,
+    imageUrl: null,
+    parentId: null,
+    position: 0,
+    isActive: true,
+    createdAt: now,
+    updatedAt: now,
+    ...change,
+  };
+}
