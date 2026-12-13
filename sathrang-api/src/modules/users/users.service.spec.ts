@@ -7,6 +7,7 @@ describe('UsersService', () => {
   const user = {
     create: jest.fn(),
     findUnique: jest.fn(),
+    update: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -45,5 +46,29 @@ describe('UsersService', () => {
 
     await expect(service.findById('1')).resolves.toBeNull();
     expect(user.findUnique).toHaveBeenCalledWith({ where: { id: '1' } });
+  });
+
+  describe('updatePasswordHash', () => {
+    it('stores only the hash of the given user', async () => {
+      user.update.mockResolvedValue({});
+
+      await service.updatePasswordHash('user-1', 'new-hash');
+
+      expect(user.update).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        data: { passwordHash: 'new-hash' },
+      });
+    });
+
+    it('writes through the transaction client when one is given', async () => {
+      const txUser = { update: jest.fn().mockResolvedValue({}) };
+
+      await service.updatePasswordHash('user-1', 'new-hash', {
+        user: txUser,
+      } as never);
+
+      expect(txUser.update).toHaveBeenCalledTimes(1);
+      expect(user.update).not.toHaveBeenCalled();
+    });
   });
 });

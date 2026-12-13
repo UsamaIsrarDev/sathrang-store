@@ -128,9 +128,12 @@ export class SessionsService {
     });
   }
 
-  /** Logout of every device. */
-  async revokeAllForUser(userId: string): Promise<void> {
-    await this.prisma.session.updateMany({
+  /** Logout of every device. Pass `db` to run inside a transaction. */
+  async revokeAllForUser(
+    userId: string,
+    db: Prisma.TransactionClient | PrismaService = this.prisma,
+  ): Promise<void> {
+    await db.session.updateMany({
       where: { userId, revokedAt: null },
       data: { revokedAt: new Date() },
     });
