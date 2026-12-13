@@ -207,5 +207,6 @@ Hosting is **not decided yet**. Requirements: a long-running Node process (not s
 | 16 | A password reset or change revokes every session of the user | Whoever knew the old password, or stole a refresh token, is logged out. Change keeps the calling device logged in by starting a new session |
 | 17 | Wrong current password on change-password is `422` on the field, not `401` | The client treats `401` as an expired access token and refreshes; a field error is shown next to the input |
 | 18 | `MAIL_HOST` and `MAIL_FROM` are required in production; development logs the email instead of sending | A production server that silently cannot send reset emails is worse than one that does not start |
+| 19 | `PATCH /me` cannot change the email, and it is not in the DTO at all | An email change has to be confirmed by a link sent to the new address, or a typo or a stolen session could lock the owner out. Build it with email verification. Leaving the field out of the DTO means the whitelist rejects it, instead of a check that someone could forget |
 
 Add a row here for every important decision, with the reason.

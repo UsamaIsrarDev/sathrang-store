@@ -184,7 +184,7 @@ Rules: email unique and lowercased; password at least 10 characters. Response `2
 | Method | Path | Access | Purpose |
 | --- | --- | --- | --- |
 | GET | `/me` | Customer | Current user profile |
-| PATCH | `/me` | Customer | Update name, phone, country |
+| PATCH | `/me` | Customer | Update name, phone, country (`200` with the profile) |
 | GET | `/me/addresses` | Customer | List own addresses |
 | POST | `/me/addresses` | Customer | Add address |
 | PATCH | `/me/addresses/:id` | Customer | Update own address |
@@ -192,6 +192,25 @@ Rules: email unique and lowercased; password at least 10 characters. Response `2
 | GET | `/admin/users` | Admin | List users (`role`, `status`, `search`) |
 | GET | `/admin/users/:id` | Admin | User details with order summary |
 | PATCH | `/admin/users/:id` | Admin | Change role or status |
+
+**GET `/me`** and **PATCH `/me`** return the profile:
+
+```json
+{
+  "id": "…", "email": "anna@example.com", "firstName": "Anna", "lastName": "Rossi",
+  "phone": "+39 333 1234567", "country": "IT", "role": "CUSTOMER",
+  "emailVerified": false, "createdAt": "2026-12-13T19:12:53.133Z"
+}
+```
+
+**PATCH `/me`** body: any of `firstName`, `lastName` (1 to 100 characters), `phone`, `country` (two letters, stored in capitals).
+
+> **Status (`built`):** `GET /me` and `PATCH /me` work; the address endpoints come in the next branch.
+>
+> - Only the fields that are sent change. `phone` and `country` can be set to `null` to clear them; the names cannot.
+> - An empty body is `422` (`details` names the field `body`).
+> - The email, role, status and password hash are not accepted: they are unknown fields, so the answer is `422` and nothing changes. A customer cannot make themselves an admin through this route.
+> - The email cannot be changed yet. Changing it needs a verification step, which is not built (see decision 19 in [ARCHITECTURE.md](ARCHITECTURE.md)).
 
 **Address body**
 
