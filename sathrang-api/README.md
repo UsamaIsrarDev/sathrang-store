@@ -69,7 +69,8 @@ What has been built so far on the way to roadmap step 1. Each row is one branch 
 | Seed data: admin user, brands, categories, sample products (`pnpm prisma db seed`) | `chore/prisma-seed` | done on the branch |
 | Users module, `POST /auth/register` and `/auth/login` (5 a minute per IP), global `JwtAuthGuard` with `@Public()`, `RolesGuard` with `@Roles()`, `@CurrentUser()` | `feat/auth-register-login` | done |
 | Refresh cookie and sessions: `/auth/refresh` with rotation and reuse detection, `/auth/logout`, `/auth/logout-all` (migration `add_session_family`) | `feat/auth-refresh-sessions` | done |
-| Passwords: `/auth/forgot-password`, `/auth/reset-password`, `/auth/change-password` (5 a minute per IP), `mail` module (SMTP, log-only in development) | `feat/auth-password` | done on the branch |
+| Passwords: `/auth/forgot-password`, `/auth/reset-password`, `/auth/change-password` (5 a minute per IP), `mail` module (SMTP, log-only in development) | `feat/auth-password` | done |
+| Profile: `GET /me`, `PATCH /me` (name, phone, country) | `feat/users-me` | done on the branch |
 
 ## Folder structure
 
