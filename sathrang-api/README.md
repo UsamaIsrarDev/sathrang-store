@@ -75,7 +75,8 @@ What has been built so far on the way to roadmap step 1. Each row is one branch 
 | Public brands and categories: `GET /brands`, `/brands/:slug`, `/categories` (tree), `/categories/:slug` (breadcrumb) | `feat/catalog-taxonomy` | done |
 | Public products: `GET /products` (search, filters, sorting, pagination) and `/products/:slug` | `feat/catalog-products` | done |
 | Admin brands and categories: `/admin/brands`, `/admin/categories` (create, update, move, delete; staff only) | `feat/admin-brands-categories` | done |
-| Admin products and variants: `/admin/products` (list, create, update, delete), `POST /admin/products/:id/variants`, `PATCH` and `DELETE /admin/variants/:id` (staff only; images come with the media upload) | `feat/admin-products` | done on the branch |
+| Admin products and variants: `/admin/products` (list, create, update, delete), `POST /admin/products/:id/variants`, `PATCH` and `DELETE /admin/variants/:id` (staff only) | `feat/admin-products` | done |
+| Admin media: `POST /admin/media` (image upload to S3), `POST /admin/products/:id/images`, `PATCH /admin/products/:id/images/reorder`, `DELETE /admin/images/:id` (staff only) | `feat/admin-media` | done on the branch |
 
 ## Folder structure
 
@@ -182,7 +183,11 @@ Today the API reads and validates `NODE_ENV`, `PORT`, `CLIENT_URL`, `DATABASE_UR
 | `STRIPE_SECRET_KEY` | Stripe server key |
 | `STRIPE_WEBHOOK_SECRET` | Stripe webhook signing secret |
 | `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` | PayPal credentials |
-| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Image storage (or S3 variables) |
+| `S3_BUCKET` | Bucket for product images. Empty in development: an upload answers `503`. **Required in production** |
+| `S3_REGION` | Bucket region (default `us-east-1`) |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Set both or neither. Without them the AWS default credentials are used (an IAM role in production, which is safer) |
+| `S3_PUBLIC_URL` | Address that serves the bucket, for example a CloudFront domain. Default: the bucket's own address. The bucket (or the CDN) must allow public reads of `images/*`; the API sends no ACL |
+| `S3_ENDPOINT` | Only for an S3-compatible service such as MinIO or Cloudflare R2. Leave it out for AWS |
 | `PASSWORD_RESET_TTL_MINUTES` | Password reset link lifetime, 5 to 1440 (default `60`) |
 | `MAIL_HOST` | SMTP host name only (no protocol or port). Empty in development: emails are written to the log, not sent. **Required in production** |
 | `MAIL_PORT` | SMTP port (default `587`; `465` uses TLS from the start) |

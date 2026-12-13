@@ -15,6 +15,7 @@ import {
   type AdminProduct,
   type AdminProductListItem,
 } from './admin-product-rules';
+import { AdminImagesService } from './admin-images.service';
 import { slugFor, toCatalogError } from './catalog-errors';
 import type { CreateProductDto } from './dto/create-product.dto';
 import type { ListAdminProductsQueryDto } from './dto/list-admin-products-query.dto';
@@ -69,7 +70,10 @@ async function assertPlacement(
 
 @Injectable()
 export class AdminProductsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly images: AdminImagesService,
+  ) {}
 
   /** Every status, newest first. */
   async list(
@@ -191,10 +195,16 @@ export class AdminProductsService {
    * rest, so a product that has ever held stock is archived instead.
    */
   async remove(id: string): Promise<void> {
+    // The images go with the product (cascade); their files must follow.
+    const images = await this.prisma.productImage.findMany({
+      where: { productId: id },
+      select: { url: true },
+    });
     try {
       await this.prisma.product.delete({ where: { id } });
     } catch (error) {
       throw toProductError(error, HAS_HISTORY);
     }
+    await this.images.release(images.map((image) => image.url));
   }
 }

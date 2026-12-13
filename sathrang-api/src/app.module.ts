@@ -10,12 +10,14 @@ import { appConfig } from './config/app.config';
 import { authConfig } from './config/auth.config';
 import { validate } from './config/env.validation';
 import { mailConfig } from './config/mail.config';
+import { storageConfig } from './config/storage.config';
 import { AddressesModule } from './modules/addresses/addresses.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { JwtAuthGuard } from './modules/auth/guards/jwt-auth.guard';
 import { RolesGuard } from './modules/auth/guards/roles.guard';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { HealthModule } from './modules/health/health.module';
+import { MediaModule } from './modules/media/media.module';
 import { PrismaModule } from './prisma/prisma.module';
 
 @Module({
@@ -23,7 +25,7 @@ import { PrismaModule } from './prisma/prisma.module';
     ConfigModule.forRoot({
       isGlobal: true,
       cache: true,
-      load: [appConfig, authConfig, mailConfig],
+      load: [appConfig, authConfig, mailConfig, storageConfig],
       validate,
     }),
     // General limit: 100 requests per minute per IP. Sensitive routes (login,
@@ -34,6 +36,7 @@ import { PrismaModule } from './prisma/prisma.module';
     AddressesModule,
     CatalogModule,
     HealthModule,
+    MediaModule,
   ],
   controllers: [AppController],
   providers: [

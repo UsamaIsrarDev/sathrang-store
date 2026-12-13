@@ -67,7 +67,6 @@ Tracked here so they are not forgotten. Remove a row when it is decided and writ
 | # | Item | Where it matters | Decide by |
 | --- | --- | --- | --- |
 | 1 | Hosting for the API, PostgreSQL and Redis | [ARCHITECTURE.md](../sathrang-api/docs/ARCHITECTURE.md#9-environments) | Before the first deployment |
-| 2 | Image storage: Cloudinary or AWS S3 | [README](../README.md#tech-stack) | Roadmap step 3 (catalog) |
 | 3 | Refresh cookie and domain setup (same parent domain or Next.js proxy) | [FRONTEND.md](../sathrang-client/docs/FRONTEND.md#5-authentication-on-the-client) | Roadmap step 2 (auth) |
 | 4 | `GET /me/reviews` is missing from the API | [PAGES.md](../sathrang-client/docs/PAGES.md#6-gaps-found-while-writing-this-document) (G1) | Roadmap step 7 |
 | 5 | Public endpoint for announcement text and safe settings | PAGES.md (G2) | Roadmap step 3 or 7 |
