@@ -10,6 +10,7 @@ import {
   Max,
   MaxLength,
   Min,
+  NotContains,
 } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 
@@ -37,7 +38,7 @@ export class ListProductsQueryDto extends PaginationQueryDto {
   @IsString()
   @MaxLength(100)
   // PostgreSQL cannot store the NUL character and would fail with a 500.
-  @Matches(/^[^\u0000]*$/, { message: 'search contains invalid characters' })
+  @NotContains('\0', { message: 'search contains invalid characters' })
   search?: string;
 
   @IsOptional()
