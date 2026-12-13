@@ -5,11 +5,12 @@ const DATABASE_URL =
   'postgresql://sathrang:sathrang_dev_password@localhost:5432/sathrang';
 const JWT_ACCESS_SECRET = 'test-only-secret-that-is-at-least-32-chars';
 const base = { DATABASE_URL, JWT_ACCESS_SECRET };
-// What production needs on top of `base` to send email.
+// What production needs on top of `base`: a mail server and an image bucket.
 const mail = {
   MAIL_HOST: 'smtp.example.com',
   MAIL_FROM: 'Sathrang <no-reply@example.com>',
 };
+const storage = { S3_BUCKET: 'sathrang-media' };
 
 describe('validate (environment variables)', () => {
   it('applies defaults when nothing is set', () => {
@@ -62,6 +63,7 @@ describe('validate (environment variables)', () => {
     const env = validate({
       ...base,
       ...mail,
+      ...storage,
       NODE_ENV: 'production',
       CLIENT_URL: 'https://shop.example.com',
     });
@@ -164,6 +166,7 @@ describe('validate (environment variables)', () => {
       const env = validate({
         ...base,
         ...mail,
+        ...storage,
         NODE_ENV: 'production',
         CLIENT_URL: 'https://shop.example.com',
         COOKIE_SAME_SITE: 'none',
@@ -227,7 +230,7 @@ describe('validate (environment variables)', () => {
       expect(() =>
         validate({ ...production, MAIL_HOST: 'smtp.example.com' }),
       ).toThrow(/MAIL_FROM must be set in production/);
-      expect(validate({ ...production, ...mail }).MAIL_HOST).toBe(
+      expect(validate({ ...production, ...mail, ...storage }).MAIL_HOST).toBe(
         'smtp.example.com',
       );
     });
@@ -272,6 +275,97 @@ describe('validate (environment variables)', () => {
       }
       expect(message).toContain('MAIL_PORT');
       expect(message).not.toContain('super-secret-mail-pw');
+    });
+  });
+
+  describe('image storage settings', () => {
+    it('lets development run without a bucket', () => {
+      const env = validate({ ...base });
+      expect(env.S3_BUCKET).toBeUndefined();
+      expect(env.S3_REGION).toBe('us-east-1');
+    });
+
+    it('treats empty values in a .env file as not set', () => {
+      const env = validate({
+        ...base,
+        S3_BUCKET: '',
+        S3_REGION: '',
+        S3_ENDPOINT: '',
+        S3_ACCESS_KEY_ID: '',
+        S3_SECRET_ACCESS_KEY: '',
+        S3_PUBLIC_URL: '',
+      });
+      expect(env.S3_BUCKET).toBeUndefined();
+      expect(env.S3_REGION).toBe('us-east-1');
+      expect(env.S3_PUBLIC_URL).toBeUndefined();
+    });
+
+    it('requires S3_BUCKET in production', () => {
+      const production = {
+        ...base,
+        ...mail,
+        NODE_ENV: 'production',
+        CLIENT_URL: 'https://shop.example.com',
+      };
+      expect(() => validate(production)).toThrow(/S3_BUCKET must be set/);
+      expect(validate({ ...production, ...storage }).S3_BUCKET).toBe(
+        'sathrang-media',
+      );
+    });
+
+    it('rejects an invalid bucket name or region', () => {
+      expect(() => validate({ ...base, S3_BUCKET: 'Bad Bucket!' })).toThrow(
+        /S3_BUCKET must be a valid bucket name/,
+      );
+      expect(() => validate({ ...base, S3_REGION: 'EU CENTRAL' })).toThrow(
+        /S3_REGION must look like/,
+      );
+    });
+
+    it('needs the access key and the secret together', () => {
+      expect(() => validate({ ...base, S3_ACCESS_KEY_ID: 'AKIA123' })).toThrow(
+        /S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY must be set together/,
+      );
+      expect(() =>
+        validate({ ...base, S3_SECRET_ACCESS_KEY: 'secret' }),
+      ).toThrow(/must be set together/);
+      expect(
+        validate({
+          ...base,
+          S3_ACCESS_KEY_ID: 'AKIA123',
+          S3_SECRET_ACCESS_KEY: 'secret',
+        }).S3_ACCESS_KEY_ID,
+      ).toBe('AKIA123');
+    });
+
+    it('needs a full address for the endpoint and the public URL', () => {
+      expect(() =>
+        validate({ ...base, S3_ENDPOINT: 'localhost:9000' }),
+      ).toThrow(/S3_ENDPOINT/);
+      expect(() =>
+        validate({ ...base, S3_PUBLIC_URL: 'cdn.example.com' }),
+      ).toThrow(/S3_PUBLIC_URL/);
+      const env = validate({
+        ...base,
+        S3_ENDPOINT: 'http://localhost:9000',
+        S3_PUBLIC_URL: 'https://cdn.example.com',
+      });
+      expect(env.S3_PUBLIC_URL).toBe('https://cdn.example.com');
+    });
+
+    it('does not print the secret key in an error', () => {
+      let message = '';
+      try {
+        validate({
+          ...base,
+          S3_SECRET_ACCESS_KEY: 'super-secret-s3-key',
+          S3_REGION: '!',
+        });
+      } catch (error) {
+        message = (error as Error).message;
+      }
+      expect(message).toContain('S3_REGION');
+      expect(message).not.toContain('super-secret-s3-key');
     });
   });
 });

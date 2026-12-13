@@ -38,6 +38,7 @@ describe('authConfig', () => {
       CLIENT_URL: 'https://shop.example.com',
       MAIL_HOST: 'smtp.example.com',
       MAIL_FROM: 'Sathrang <no-reply@example.com>',
+      S3_BUCKET: 'sathrang-media',
     });
     expect(config.refreshCookie.secure).toBe(true);
   });

@@ -114,23 +114,67 @@ export class EnvironmentVariables {
     message: 'MAIL_FROM must be a single line of 3 to 200 characters',
   })
   MAIL_FROM: string = 'Sathrang <no-reply@sathrang.local>';
+
+  // Image storage (AWS S3, or any S3-compatible service). Without S3_BUCKET
+  // the API still runs, but an image upload answers 503. Production needs it.
+  @IsOptional()
+  @Matches(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/, {
+    message:
+      'S3_BUCKET must be a valid bucket name (lowercase, 3 to 63 characters)',
+  })
+  S3_BUCKET?: string;
+
+  @Matches(/^[a-z0-9-]{3,30}$/, {
+    message: 'S3_REGION must look like eu-central-1',
+  })
+  S3_REGION: string = 'us-east-1';
+
+  // Only for an S3-compatible service (MinIO, Cloudflare R2). Leave it out for AWS.
+  @IsOptional()
+  @IsUrl({ require_tld: false, require_protocol: true })
+  S3_ENDPOINT?: string;
+
+  // Both or neither. Without them the AWS default credentials are used
+  // (an IAM role in production), which is the safer choice.
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  S3_ACCESS_KEY_ID?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  S3_SECRET_ACCESS_KEY?: string;
+
+  // The public address that serves the bucket, for example a CloudFront
+  // domain. Without it the bucket's own address is used.
+  @IsOptional()
+  @IsUrl({ require_tld: false, require_protocol: true })
+  S3_PUBLIC_URL?: string;
 }
 
 const DEFAULT_CLIENT_URL = 'http://localhost:3000';
 
 // `MAIL_HOST=` left empty in a .env file means "not set", not "an empty host".
-const OPTIONAL_MAIL_KEYS = [
+// The same goes for the optional image storage values.
+const OPTIONAL_KEYS = [
   'MAIL_HOST',
   'MAIL_USER',
   'MAIL_PASSWORD',
   'MAIL_FROM',
+  'S3_BUCKET',
+  'S3_REGION',
+  'S3_ENDPOINT',
+  'S3_ACCESS_KEY_ID',
+  'S3_SECRET_ACCESS_KEY',
+  'S3_PUBLIC_URL',
 ] as const;
 
-function withoutEmptyMailValues(
+function withoutEmptyValues(
   config: Record<string, unknown>,
 ): Record<string, unknown> {
   const cleaned = { ...config };
-  for (const key of OPTIONAL_MAIL_KEYS) {
+  for (const key of OPTIONAL_KEYS) {
     if (cleaned[key] === '') {
       delete cleaned[key];
     }
@@ -141,7 +185,7 @@ function withoutEmptyMailValues(
 export function validate(
   rawConfig: Record<string, unknown>,
 ): EnvironmentVariables {
-  const config = withoutEmptyMailValues(rawConfig);
+  const config = withoutEmptyValues(rawConfig);
   const env = plainToInstance(EnvironmentVariables, config, {
     enableImplicitConversion: true,
   });
@@ -166,6 +210,18 @@ export function validate(
     if (!config['MAIL_FROM']) {
       messages.push('MAIL_FROM must be set in production');
     }
+  }
+
+  if (env.NODE_ENV === NodeEnv.Production && !env.S3_BUCKET) {
+    messages.push(
+      'S3_BUCKET must be set in production, or product images cannot be uploaded',
+    );
+  }
+
+  if (Boolean(env.S3_ACCESS_KEY_ID) !== Boolean(env.S3_SECRET_ACCESS_KEY)) {
+    messages.push(
+      'S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY must be set together',
+    );
   }
 
   // A user without a password (or the reverse) is a half-configured server.
