@@ -19,6 +19,7 @@ import { slugFor, toCatalogError } from './catalog-errors';
 import type { CreateProductDto } from './dto/create-product.dto';
 import type { ListAdminProductsQueryDto } from './dto/list-admin-products-query.dto';
 import type { UpdateProductDto } from './dto/update-product.dto';
+import { lockProduct } from './product-lock';
 
 const RELATIONS = {
   brand: true,
@@ -166,13 +167,14 @@ export class AdminProductsService {
   async update(id: string, dto: UpdateProductDto): Promise<AdminProduct> {
     try {
       return await this.prisma.$transaction(async (tx) => {
-        const current = await tx.product.findUnique({
-          where: { id },
-          select: { variants: { select: { isActive: true } } },
+        // Waits for a variant change of this product, so the check below sees it.
+        await lockProduct(tx, id);
+        const variants = await tx.productVariant.findMany({
+          where: { productId: id },
+          select: { isActive: true },
         });
-        if (!current) throw notFound();
         await assertPlacement(tx, dto.categoryId, dto.brandId);
-        assertPublishable(dto.status, current.variants);
+        assertPublishable(dto.status, variants);
         return tx.product.update({
           where: { id },
           data: dto,

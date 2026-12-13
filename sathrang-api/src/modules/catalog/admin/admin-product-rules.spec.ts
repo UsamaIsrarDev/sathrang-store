@@ -9,6 +9,7 @@ import {
   assertPublishable,
   escapeLike,
   isVariantOptions,
+  leavesNoActiveVariant,
   toAdminListItem,
   type AdminProduct,
 } from './admin-product-rules';
@@ -55,6 +56,19 @@ describe('assertPublishable', () => {
     expect(() =>
       assertPublishable('PUBLISHED', [{ isActive: false }, { isActive: true }]),
     ).not.toThrow();
+  });
+});
+
+describe('leavesNoActiveVariant', () => {
+  it('only protects published products', () => {
+    expect(leavesNoActiveVariant('DRAFT', 0)).toBe(false);
+    expect(leavesNoActiveVariant('ARCHIVED', 0)).toBe(false);
+  });
+
+  it('is true for a published product with no other active variant', () => {
+    expect(leavesNoActiveVariant('PUBLISHED', 0)).toBe(true);
+    expect(leavesNoActiveVariant('PUBLISHED', 1)).toBe(false);
+    expect(leavesNoActiveVariant('PUBLISHED', 3)).toBe(false);
   });
 });
 

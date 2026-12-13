@@ -46,6 +46,17 @@ export function assertPublishable(
   }
 }
 
+/**
+ * True when taking one active variant away (switching it off or deleting it)
+ * would leave a published product with nothing to buy.
+ */
+export function leavesNoActiveVariant(
+  status: ProductStatus,
+  otherActiveVariants: number,
+): boolean {
+  return status === 'PUBLISHED' && otherActiveVariants === 0;
+}
+
 const OPTIONS_MAX_ENTRIES = 10;
 const OPTION_KEY_MAX = 30;
 const OPTION_VALUE_MAX = 50;
