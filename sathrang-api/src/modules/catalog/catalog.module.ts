@@ -4,6 +4,8 @@ import { AdminCategoriesController } from './admin/admin-categories.controller';
 import { AdminCategoriesService } from './admin/admin-categories.service';
 import { AdminProductsController } from './admin/admin-products.controller';
 import { AdminProductsService } from './admin/admin-products.service';
+import { AdminVariantsController } from './admin/admin-variants.controller';
+import { AdminVariantsService } from './admin/admin-variants.service';
 import { Module } from '@nestjs/common';
 import { BrandsController } from './brands.controller';
 import { BrandsService } from './brands.service';
@@ -20,6 +22,7 @@ import { ProductsService } from './products.service';
     AdminBrandsController,
     AdminCategoriesController,
     AdminProductsController,
+    AdminVariantsController,
   ],
   providers: [
     BrandsService,
@@ -28,6 +31,7 @@ import { ProductsService } from './products.service';
     AdminBrandsService,
     AdminCategoriesService,
     AdminProductsService,
+    AdminVariantsService,
   ],
 })
 export class CatalogModule {}
