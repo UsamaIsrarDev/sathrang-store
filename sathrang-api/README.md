@@ -199,6 +199,7 @@ Generate secrets with: `node -e "console.log(require('crypto').randomBytes(48).t
 | `pnpm format` | Prettier |
 | `pnpm test` | Unit tests |
 | `pnpm test:e2e` | End-to-end tests |
+| `pnpm test:int` | Integration tests on real PostgreSQL (needs the database running; uses a private schema) |
 | `pnpm prisma migrate dev` | Create and apply a migration locally |
 | `pnpm prisma migrate deploy` | Apply migrations in CI and production |
 | `pnpm prisma db seed` | Load categories, brands, sample products, admin user |
@@ -207,7 +208,9 @@ Generate secrets with: `node -e "console.log(require('crypto').randomBytes(48).t
 ## Testing
 
 - Unit tests for services with business rules: pricing, stock, coupons, order transaction.
-- E2E tests for auth, role guards and checkout against a test database.
+- E2E tests (`pnpm test:e2e`) call the real app through HTTP with an **in-memory fake** of the database (`test/helpers/fake-prisma.ts`). They are fast and cover validation, guards, status codes and the response format. They cannot prove that a SQL query is right.
+- Integration tests (`pnpm test:int`, files `test/*.int-spec.ts`) use **real PostgreSQL**. Use them for what a fake cannot show: row locks and concurrent requests, query filters, sorting and pagination, CHECK constraints, foreign keys and cascades. They need the database running (`docker compose up -d postgres`) and nothing else: each test file creates a private schema (`it_<time>_<random>`) in the database that `DATABASE_URL` points to (or `TEST_DATABASE_URL`), applies every migration into it, and drops it afterwards. **Your data in the `public` schema, including the seed, is never read or changed.** Schemas left by a crashed run are removed by the next run after an hour.
+- Hand-written SQL (`$queryRaw`) in a test database runs in the private schema, because the helper sets the connection's `search_path`. Without that it would silently run against `public`.
 - A feature is not merged without tests for its rules.
 - E2E tests call `configureApp()` (`src/app.setup.ts`), the same prefix, CORS and validation settings as `main.ts`, and load fixed values from `test/setup-env.ts`, so a local `.env` never changes the result.
 - Tests need **Node.js 24 or newer**: Jest loads the ESM-only Nest packages through native `require(esm)`, which fails on Node 22.
