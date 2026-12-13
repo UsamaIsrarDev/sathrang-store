@@ -23,7 +23,7 @@ export interface CategoryDetail extends Omit<CategoryNode, 'children'> {
 
 // Far deeper than any shop menu. It only stops a loop in bad data (a category
 // that is its own ancestor) from running forever.
-const MAX_DEPTH = 10;
+export const MAX_DEPTH = 10;
 
 function toNode(category: Category): CategoryNode {
   return {

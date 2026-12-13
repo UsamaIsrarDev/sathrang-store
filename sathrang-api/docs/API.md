@@ -360,12 +360,21 @@ Access: **Staff** (brands, categories, products, variants, media). Deleting is a
 | POST | `/admin/products/:id/images` | Attach uploaded image (`url`, `alt`, `position`) |
 | PATCH | `/admin/products/:id/images/reorder` | Body `{ "imageIds": ["..."] }` |
 | DELETE | `/admin/images/:id` | Remove image |
-| GET/POST | `/admin/brands` | List, create |
-| PATCH/DELETE | `/admin/brands/:id` | Update, delete |
-| GET/POST | `/admin/categories` | List flat, create (`parentId` optional) |
-| PATCH/DELETE | `/admin/categories/:id` | Update (move), delete |
+| GET/POST | `/admin/brands` | List, create (`built`) |
+| PATCH/DELETE | `/admin/brands/:id` | Update, delete (`built`) |
+| GET/POST | `/admin/categories` | List flat, create (`parentId` optional) (`built`) |
+| PATCH/DELETE | `/admin/categories/:id` | Update (move), delete (`built`) |
 | POST | `/admin/media` | Upload one image, returns `{ "data": { "url": "..." } }` |
 | CRUD | `/admin/banners` | Home banners |
+
+> **Status (`built`):** admin brands and categories work (roles `MANAGER` and `ADMIN`).
+>
+> - Brand fields: `name`, `slug`, `description`, `logoUrl`, `isActive`. Category fields: `name`, `slug`, `description`, `imageUrl`, `parentId`, `position`, `isActive`.
+> - `slug` is made from the name when left out. Renaming does not change it. A taken slug (or brand name) is `409`.
+> - `PATCH` changes only the fields sent. `null` clears `description`, `logoUrl`, `imageUrl` or `parentId`. An empty body is `422`.
+> - Lists are not paginated and include inactive records and `productCount` (categories also `childCount`).
+> - A parent that is unknown, the category itself, one of its children, or deeper than 10 levels is `422` on `parentId`.
+> - Delete returns `204`, or `409` while products (or subcategories) depend on the record.
 
 **POST `/admin/products`**
 
