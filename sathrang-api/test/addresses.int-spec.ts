@@ -93,17 +93,24 @@ describe('AddressesService on a real database', () => {
       [1, 2, 3].map((i) => service.create(userId, dto(`Via extra ${i}`))),
     );
 
-    // Deleting the default must fail while others exist, however the requests
-    // interleave; the extra addresses are not defaults and can go.
+    // The requests queue on the user's row lock in any order. The extra
+    // addresses are not defaults, so they can always go. The default may only
+    // go once it is the last address (decision 21), never while others exist.
     const results = await Promise.allSettled([
       service.remove(userId, first.id),
       ...extra.map((address) => service.remove(userId, address.id)),
     ]);
 
-    expect(results[0].status).toBe('rejected');
-    const left = await defaults();
-    expect(left.shipping).toBe(1);
-    expect(left.billing).toBe(1);
+    expect(results.slice(1).map((r) => r.status)).toEqual([
+      'fulfilled',
+      'fulfilled',
+      'fulfilled',
+    ]);
+    expect(await defaults()).toEqual(
+      results[0].status === 'rejected'
+        ? { rows: 1, shipping: 1, billing: 1 }
+        : { rows: 0, shipping: 0, billing: 0 },
+    );
   });
 
   it('follows the rules end to end with real queries', async () => {
