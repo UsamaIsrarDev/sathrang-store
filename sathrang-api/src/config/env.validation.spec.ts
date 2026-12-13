@@ -5,6 +5,11 @@ const DATABASE_URL =
   'postgresql://sathrang:sathrang_dev_password@localhost:5432/sathrang';
 const JWT_ACCESS_SECRET = 'test-only-secret-that-is-at-least-32-chars';
 const base = { DATABASE_URL, JWT_ACCESS_SECRET };
+// What production needs on top of `base` to send email.
+const mail = {
+  MAIL_HOST: 'smtp.example.com',
+  MAIL_FROM: 'Sathrang <no-reply@example.com>',
+};
 
 describe('validate (environment variables)', () => {
   it('applies defaults when nothing is set', () => {
@@ -56,6 +61,7 @@ describe('validate (environment variables)', () => {
   it('accepts production when CLIENT_URL is set', () => {
     const env = validate({
       ...base,
+      ...mail,
       NODE_ENV: 'production',
       CLIENT_URL: 'https://shop.example.com',
     });
@@ -157,11 +163,25 @@ describe('validate (environment variables)', () => {
       );
       const env = validate({
         ...base,
+        ...mail,
         NODE_ENV: 'production',
         CLIENT_URL: 'https://shop.example.com',
         COOKIE_SAME_SITE: 'none',
       });
       expect(env.COOKIE_SAME_SITE).toBe('none');
+    });
+
+    it('bounds PASSWORD_RESET_TTL_MINUTES', () => {
+      expect(validate({ ...base }).PASSWORD_RESET_TTL_MINUTES).toBe(60);
+      expect(
+        validate({ ...base, PASSWORD_RESET_TTL_MINUTES: '15' })
+          .PASSWORD_RESET_TTL_MINUTES,
+      ).toBe(15);
+      for (const bad of ['4', '1441', 'soon']) {
+        expect(() =>
+          validate({ ...base, PASSWORD_RESET_TTL_MINUTES: bad }),
+        ).toThrow(/Invalid environment variables/);
+      }
     });
 
     it('bounds TRUST_PROXY_HOPS', () => {
@@ -174,6 +194,84 @@ describe('validate (environment variables)', () => {
       expect(() => validate({ ...base, TRUST_PROXY_HOPS: '9' })).toThrow(
         /Invalid environment variables/,
       );
+    });
+  });
+
+  describe('mail settings', () => {
+    it('lets development run without a mail server', () => {
+      const env = validate({ ...base });
+      expect(env.MAIL_HOST).toBeUndefined();
+      expect(env.MAIL_PORT).toBe(587);
+      expect(env.MAIL_FROM).toBe('Sathrang <no-reply@sathrang.local>');
+    });
+
+    it('treats an empty value in a .env file as not set', () => {
+      const env = validate({
+        ...base,
+        MAIL_HOST: '',
+        MAIL_USER: '',
+        MAIL_PASSWORD: '',
+        MAIL_FROM: '',
+      });
+      expect(env.MAIL_HOST).toBeUndefined();
+      expect(env.MAIL_FROM).toBe('Sathrang <no-reply@sathrang.local>');
+    });
+
+    it('requires MAIL_HOST and MAIL_FROM in production', () => {
+      const production = {
+        ...base,
+        NODE_ENV: 'production',
+        CLIENT_URL: 'https://shop.example.com',
+      };
+      expect(() => validate(production)).toThrow(/MAIL_HOST must be set/);
+      expect(() =>
+        validate({ ...production, MAIL_HOST: 'smtp.example.com' }),
+      ).toThrow(/MAIL_FROM must be set in production/);
+      expect(validate({ ...production, ...mail }).MAIL_HOST).toBe(
+        'smtp.example.com',
+      );
+    });
+
+    it('needs the user and the password together', () => {
+      expect(() => validate({ ...base, MAIL_USER: 'mailer' })).toThrow(
+        /MAIL_USER and MAIL_PASSWORD must be set together/,
+      );
+      expect(() => validate({ ...base, MAIL_PASSWORD: 'secret' })).toThrow(
+        /MAIL_USER and MAIL_PASSWORD must be set together/,
+      );
+      expect(
+        validate({ ...base, MAIL_USER: 'mailer', MAIL_PASSWORD: 'secret' })
+          .MAIL_USER,
+      ).toBe('mailer');
+    });
+
+    it('rejects a host with a protocol or a port', () => {
+      for (const host of ['smtp://smtp.example.com', 'smtp.example.com:587']) {
+        expect(() => validate({ ...base, MAIL_HOST: host })).toThrow(
+          /MAIL_HOST must be a host name/,
+        );
+      }
+    });
+
+    it('rejects a sender with a line break (header injection)', () => {
+      expect(() =>
+        validate({ ...base, MAIL_FROM: 'a@b.co\r\nBcc: x@y.zz' }),
+      ).toThrow(/MAIL_FROM must be a single line/);
+    });
+
+    it('does not print the mail password in an error', () => {
+      let message = '';
+      try {
+        validate({
+          ...base,
+          MAIL_PASSWORD: 'super-secret-mail-pw',
+          MAIL_PORT: '0',
+        });
+      } catch (error) {
+        message = (error as Error).message;
+      }
+      expect(message).toContain('MAIL_PORT');
+      expect(message).not.toContain('super-secret-mail-pw');
     });
   });
 });

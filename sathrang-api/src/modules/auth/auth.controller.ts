@@ -15,8 +15,12 @@ import type { AuthConfig } from '../../config/auth.config';
 import { AuthService, type AuthResult, type AuthSession } from './auth.service';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { Public } from './decorators/public.decorator';
+import { ChangePasswordDto } from './dto/change-password.dto';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
+import { PasswordManagementService } from './password-management.service';
 import {
   clearRefreshCookie,
   readRefreshCookie,
@@ -41,6 +45,7 @@ export class AuthController {
 
   constructor(
     private readonly auth: AuthService,
+    private readonly passwordManagement: PasswordManagementService,
     config: ConfigService,
   ) {
     this.cookie = config.getOrThrow<AuthConfig>('auth').refreshCookie;
@@ -114,6 +119,45 @@ export class AuthController {
   ): Promise<void> {
     await this.auth.logoutAll(userId);
     clearRefreshCookie(res, this.cookie);
+  }
+
+  /** Always `204`, whether or not the email has an account. */
+  @Public()
+  @Throttle(SENSITIVE_LIMIT)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Post('forgot-password')
+  async forgotPassword(@Body() dto: ForgotPasswordDto): Promise<void> {
+    await this.passwordManagement.requestReset(dto.email);
+  }
+
+  /** Public: the reset token in the body is the credential. */
+  @Public()
+  @Throttle(SENSITIVE_LIMIT)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Post('reset-password')
+  async resetPassword(@Body() dto: ResetPasswordDto): Promise<void> {
+    await this.passwordManagement.reset(dto.token, dto.newPassword);
+  }
+
+  // Limited like login, because a stolen access token could otherwise be used
+  // to guess the current password.
+  @Throttle(SENSITIVE_LIMIT)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Post('change-password')
+  async changePassword(
+    @CurrentUser('id') userId: string,
+    @Body() dto: ChangePasswordDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<void> {
+    const refresh = await this.passwordManagement.change(
+      userId,
+      dto.currentPassword,
+      dto.newPassword,
+      metaFrom(req),
+    );
+    // Every old session is gone, so this device gets a new cookie.
+    setRefreshCookie(res, this.cookie, refresh.token, refresh.expiresAt);
   }
 
   /** Puts the refresh token in the cookie and keeps it out of the body. */

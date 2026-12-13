@@ -132,6 +132,7 @@ sequenceDiagram
 
 - Access token lives in browser memory only. The refresh token is an `httpOnly`, `Secure`, `SameSite` cookie.
 - Refresh tokens are random values stored hashed in `Session`. Rotation on each use; reuse of a rotated token revokes the session family.
+- Password reset: the emailed link carries a random single-use token (stored hashed, 60 minutes). Using it sets the password and revokes all sessions. Forgot-password answers `204` in every case.
 - The client protects pages with `middleware.ts` for user experience; the API is the real protection.
 
 ## 6. Background jobs (BullMQ + Redis)
@@ -201,5 +202,10 @@ Hosting is **not decided yet**. Requirements: a long-running Node process (not s
 | 12 | Node.js 24 or newer | Nest 12 packages are ESM only; Jest needs native `require(esm)`, and the tests fail on Node 22 |
 | 13 | Failed validation returns `422` and unknown fields are rejected (`whitelist` + `forbidNonWhitelisted`) | The API contract keeps `400` for malformed requests; rejecting unknown fields stops clients from sending data (for example `role`) that the server must never accept |
 | 14 | One `configureApp()` function used by `main.ts` and the e2e tests | Tests run with the same prefix, CORS and validation as production |
+
+| 15 | Password reset emails are sent in the background inside the API process, without the `mail` queue for now | Redis and BullMQ are not set up yet. Not waiting for the mail server also keeps the response time the same for existing and unknown emails. A failure is logged and the customer asks again. Move to the queue when Redis arrives (step 5) |
+| 16 | A password reset or change revokes every session of the user | Whoever knew the old password, or stole a refresh token, is logged out. Change keeps the calling device logged in by starting a new session |
+| 17 | Wrong current password on change-password is `422` on the field, not `401` | The client treats `401` as an expired access token and refreshes; a field error is shown next to the input |
+| 18 | `MAIL_HOST` and `MAIL_FROM` are required in production; development logs the email instead of sending | A production server that silently cannot send reset emails is worse than one that does not start |
 
 Add a row here for every important decision, with the reason.

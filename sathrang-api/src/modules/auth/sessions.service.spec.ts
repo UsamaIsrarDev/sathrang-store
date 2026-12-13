@@ -220,5 +220,16 @@ describe('SessionsService', () => {
         data: { revokedAt: expect.any(Date) },
       });
     });
+
+    it('can run inside a transaction', async () => {
+      const txSession = {
+        updateMany: jest.fn().mockResolvedValue({ count: 2 }),
+      };
+
+      await service.revokeAllForUser('user-1', { session: txSession } as never);
+
+      expect(txSession.updateMany).toHaveBeenCalledTimes(1);
+      expect(session.updateMany).not.toHaveBeenCalled();
+    });
   });
 });

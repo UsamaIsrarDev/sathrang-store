@@ -23,4 +23,13 @@ export class UsersService {
   findById(id: string): Promise<User | null> {
     return this.prisma.user.findUnique({ where: { id } });
   }
+
+  /** Takes a hash, never a plain password. Pass `tx` to run inside a transaction. */
+  async updatePasswordHash(
+    id: string,
+    passwordHash: string,
+    db: Prisma.TransactionClient | PrismaService = this.prisma,
+  ): Promise<void> {
+    await db.user.update({ where: { id }, data: { passwordHash } });
+  }
 }
