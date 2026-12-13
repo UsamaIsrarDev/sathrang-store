@@ -9,6 +9,7 @@ export interface AuthConfig {
   accessSecret: string;
   accessTtlSeconds: number;
   refreshTtlDays: number;
+  passwordResetTtlMinutes: number;
   refreshCookie: {
     name: string;
     sameSite: EnvironmentVariables['COOKIE_SAME_SITE'];
@@ -26,6 +27,7 @@ export const authConfig = registerAs('auth', (): AuthConfig => {
     accessSecret: env.JWT_ACCESS_SECRET,
     accessTtlSeconds: env.JWT_ACCESS_TTL_SECONDS,
     refreshTtlDays: env.REFRESH_TOKEN_TTL_DAYS,
+    passwordResetTtlMinutes: env.PASSWORD_RESET_TTL_MINUTES,
     refreshCookie: {
       name: REFRESH_COOKIE_NAME,
       sameSite: env.COOKIE_SAME_SITE,

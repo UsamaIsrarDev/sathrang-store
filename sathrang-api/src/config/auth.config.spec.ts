@@ -23,6 +23,7 @@ describe('authConfig', () => {
       accessSecret: SECRET,
       accessTtlSeconds: 900,
       refreshTtlDays: 30,
+      passwordResetTtlMinutes: 60,
       refreshCookie: {
         name: REFRESH_COOKIE_NAME,
         sameSite: 'lax',
@@ -35,6 +36,8 @@ describe('authConfig', () => {
     const config = load({
       NODE_ENV: 'production',
       CLIENT_URL: 'https://shop.example.com',
+      MAIL_HOST: 'smtp.example.com',
+      MAIL_FROM: 'Sathrang <no-reply@example.com>',
     });
     expect(config.refreshCookie.secure).toBe(true);
   });
