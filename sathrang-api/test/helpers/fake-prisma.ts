@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type {
+  Address,
   PasswordResetToken,
   Role,
   Session,
@@ -58,6 +59,37 @@ function tokenMatches(
   );
 }
 
+type AddressFilter = {
+  id?: string | { not: string };
+  userId?: string;
+  isDefaultShipping?: boolean;
+  isDefaultBilling?: boolean;
+};
+
+function addressMatches(address: Address, where: AddressFilter): boolean {
+  const idOk =
+    where.id === undefined
+      ? true
+      : typeof where.id === 'string'
+        ? address.id === where.id
+        : address.id !== where.id.not;
+  return (
+    idOk &&
+    (where.userId === undefined || address.userId === where.userId) &&
+    (where.isDefaultShipping === undefined ||
+      address.isDefaultShipping === where.isDefaultShipping) &&
+    (where.isDefaultBilling === undefined ||
+      address.isDefaultBilling === where.isDefaultBilling)
+  );
+}
+
+// Prisma leaves a field alone when it is `undefined`, and sets it when `null`.
+function defined<T extends object>(data: T): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(data).filter(([, value]) => value !== undefined),
+  ) as Partial<T>;
+}
+
 function matches(session: Session, where: SessionFilter): boolean {
   return (
     (where.id === undefined || session.id === where.id) &&
@@ -79,6 +111,7 @@ export function createFakePrisma() {
   const users: User[] = [];
   const sessions: Session[] = [];
   const resetTokens: PasswordResetToken[] = [];
+  const addresses: Address[] = [];
 
   const user = {
     create: jest.fn(({ data }: { data: NewUser }) => {
@@ -241,14 +274,79 @@ export function createFakePrisma() {
     ),
   };
 
+  const address = {
+    create: jest.fn(
+      ({ data }: { data: Partial<Address> & { userId: string } }) => {
+        const created = {
+          id: randomUUID(),
+          label: null,
+          phone: null,
+          line2: null,
+          region: null,
+          isDefaultShipping: false,
+          isDefaultBilling: false,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          ...defined(data),
+        } as Address;
+        addresses.push(created);
+        return Promise.resolve(created);
+      },
+    ),
+    findMany: jest.fn(({ where }: { where: AddressFilter }) =>
+      Promise.resolve(
+        addresses
+          .filter((a) => addressMatches(a, where))
+          .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()),
+      ),
+    ),
+    findFirst: jest.fn(({ where }: { where: AddressFilter }) =>
+      Promise.resolve(addresses.find((a) => addressMatches(a, where)) ?? null),
+    ),
+    count: jest.fn(({ where }: { where: AddressFilter }) =>
+      Promise.resolve(addresses.filter((a) => addressMatches(a, where)).length),
+    ),
+    update: jest.fn(
+      ({ where, data }: { where: { id: string }; data: Partial<Address> }) => {
+        const found = addresses.find((a) => a.id === where.id);
+        if (!found) {
+          return Promise.reject(
+            Object.assign(new Error('Record not found'), { code: 'P2025' }),
+          );
+        }
+        Object.assign(found, defined(data), { updatedAt: new Date() });
+        return Promise.resolve(found);
+      },
+    ),
+    updateMany: jest.fn(
+      ({ where, data }: { where: AddressFilter; data: Partial<Address> }) => {
+        const hits = addresses.filter((a) => addressMatches(a, where));
+        hits.forEach((a) => Object.assign(a, defined(data)));
+        return Promise.resolve({ count: hits.length });
+      },
+    ),
+    delete: jest.fn(({ where }: { where: { id: string } }) => {
+      const index = addresses.findIndex((a) => a.id === where.id);
+      if (index === -1) {
+        return Promise.reject(
+          Object.assign(new Error('Record not found'), { code: 'P2025' }),
+        );
+      }
+      return Promise.resolve(addresses.splice(index, 1)[0]);
+    }),
+  };
+  const $queryRaw = jest.fn().mockResolvedValue([{ '?column?': 1 }]);
+
   return {
     users,
     sessions,
     resetTokens,
+    addresses,
+    address,
     user,
     session,
     passwordResetToken,
-    $queryRaw: jest.fn().mockResolvedValue([{ '?column?': 1 }]),
+    $queryRaw,
     // Runs the callback against the same in-memory data. There is nothing to
     // roll back, which is enough because the code only writes at the end.
     $transaction: jest.fn(
@@ -257,8 +355,13 @@ export function createFakePrisma() {
           user: typeof user;
           session: typeof session;
           passwordResetToken: typeof passwordResetToken;
+          address: typeof address;
+          $queryRaw: typeof $queryRaw;
         }) => unknown,
-      ) => Promise.resolve(callback({ user, session, passwordResetToken })),
+      ) =>
+        Promise.resolve(
+          callback({ user, session, passwordResetToken, address, $queryRaw }),
+        ),
     ),
   };
 }

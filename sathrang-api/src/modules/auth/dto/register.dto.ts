@@ -8,6 +8,7 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
+import { PHONE_MESSAGE, PHONE_PATTERN } from '../../../common/validation/phone';
 import { NormalizeEmail, Trim, UpperCase } from './normalize';
 
 export const PASSWORD_MIN_LENGTH = 10;
@@ -41,9 +42,7 @@ export class RegisterDto {
   @IsOptional()
   @Trim()
   @IsString()
-  @Matches(/^\+?[0-9 ()-]{6,20}$/, {
-    message: 'phone must be a valid phone number, for example +39 333 1234567',
-  })
+  @Matches(PHONE_PATTERN, { message: PHONE_MESSAGE })
   phone?: string;
 
   @IsOptional()
