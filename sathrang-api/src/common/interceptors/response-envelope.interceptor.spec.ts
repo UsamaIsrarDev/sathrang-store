@@ -2,6 +2,7 @@ import type { CallHandler, ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { lastValueFrom, of } from 'rxjs';
 import { RAW_RESPONSE_KEY } from '../decorators/raw-response.decorator';
+import { Paginated } from '../pagination';
 import { ResponseEnvelopeInterceptor } from './response-envelope.interceptor';
 
 function run(body: unknown, raw?: boolean) {
@@ -28,6 +29,15 @@ describe('ResponseEnvelopeInterceptor', () => {
   it('wraps lists and null too', async () => {
     await expect(run([1, 2])).resolves.toEqual({ data: [1, 2] });
     await expect(run(null)).resolves.toEqual({ data: null });
+  });
+
+  it('puts the page numbers of a Paginated result next to data', async () => {
+    const result = new Paginated([1, 2], { page: 2, limit: 2, total: 5 });
+
+    await expect(run(result)).resolves.toEqual({
+      data: [1, 2],
+      meta: { page: 2, limit: 2, total: 5, totalPages: 3 },
+    });
   });
 
   it('leaves an empty response (204) empty', async () => {
