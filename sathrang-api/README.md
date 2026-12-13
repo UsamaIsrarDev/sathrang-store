@@ -74,7 +74,8 @@ What has been built so far on the way to roadmap step 1. Each row is one branch 
 | Addresses: `GET`, `POST`, `PATCH`, `DELETE /me/addresses` with default shipping and billing rules | `feat/users-addresses` | done |
 | Public brands and categories: `GET /brands`, `/brands/:slug`, `/categories` (tree), `/categories/:slug` (breadcrumb) | `feat/catalog-taxonomy` | done |
 | Public products: `GET /products` (search, filters, sorting, pagination) and `/products/:slug` | `feat/catalog-products` | done |
-| Admin brands and categories: `/admin/brands`, `/admin/categories` (create, update, move, delete; staff only) | `feat/admin-brands-categories` | done on the branch |
+| Admin brands and categories: `/admin/brands`, `/admin/categories` (create, update, move, delete; staff only) | `feat/admin-brands-categories` | done |
+| Admin products and variants: `/admin/products` (list, create, update, delete), `POST /admin/products/:id/variants`, `PATCH` and `DELETE /admin/variants/:id` (staff only; images come with the media upload) | `feat/admin-products` | done on the branch |
 
 ## Folder structure
 
