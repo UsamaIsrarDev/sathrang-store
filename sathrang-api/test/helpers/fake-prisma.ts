@@ -113,7 +113,12 @@ export function createFakePrisma() {
         data,
       }: {
         where: { id: string };
-        data: { passwordHash: string };
+        data: Partial<
+          Pick<
+            User,
+            'passwordHash' | 'firstName' | 'lastName' | 'phone' | 'country'
+          >
+        >;
       }) => {
         const found = users.find((u) => u.id === where.id);
         if (!found) {
@@ -121,7 +126,12 @@ export function createFakePrisma() {
             Object.assign(new Error('Record not found'), { code: 'P2025' }),
           );
         }
-        found.passwordHash = data.passwordHash;
+        // Like Prisma, `undefined` means "leave the field alone".
+        for (const [key, value] of Object.entries(data)) {
+          if (value !== undefined) {
+            Object.assign(found, { [key]: value });
+          }
+        }
         found.updatedAt = new Date();
         return Promise.resolve(found);
       },

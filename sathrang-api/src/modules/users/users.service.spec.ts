@@ -71,4 +71,43 @@ describe('UsersService', () => {
       expect(user.update).not.toHaveBeenCalled();
     });
   });
+
+  describe('updateProfile', () => {
+    it('writes the given fields and leaves undefined ones out', async () => {
+      user.update.mockResolvedValue({});
+
+      await service.updateProfile('user-1', {
+        firstName: 'Giulia',
+        phone: null,
+      });
+
+      expect(user.update).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        data: {
+          firstName: 'Giulia',
+          lastName: undefined,
+          phone: null,
+          country: undefined,
+        },
+      });
+    });
+
+    it('cannot be used to change the email, role or status', async () => {
+      user.update.mockResolvedValue({});
+
+      await service.updateProfile('user-1', {
+        email: 'x@y.zz',
+        role: 'ADMIN',
+        status: 'ACTIVE',
+      } as never);
+
+      const { data } = user.update.mock.calls[0][0];
+      expect(Object.keys(data).sort()).toEqual([
+        'country',
+        'firstName',
+        'lastName',
+        'phone',
+      ]);
+    });
+  });
 });
