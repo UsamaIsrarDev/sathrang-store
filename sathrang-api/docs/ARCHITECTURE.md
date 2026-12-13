@@ -212,5 +212,6 @@ Hosting is **not decided yet**. Requirements: a long-running Node process (not s
 | 21 | A default address cannot be deleted while others exist, but the only address can | The client page asks the customer to pick a new default first, so a default never changes by accident. With one address there is nothing to pick |
 | 22 | Address writes lock the user's row (`SELECT ... FOR UPDATE`) instead of a partial unique index | Prisma's schema cannot describe a partial index, so `migrate dev` would report drift and propose to drop it. Tested against PostgreSQL: 12 simultaneous requests leave one default each with the lock, and ten defaults without it |
 | 23 | Someone else's address is `404`, not `403`; at most 20 addresses per user | A `403` confirms that the id exists. The limit stops one account from filling the table |
+| 24 | An inactive category hides its whole subtree, in the tree and by slug | A shop owner who hides "Incense" expects its sub-menus to go too. Active children of an inactive parent would otherwise float up or stay reachable by URL. One function (`category-tree.ts`) decides it for the tree, the detail and (later) the product filter |
 
 Add a row here for every important decision, with the reason.

@@ -249,12 +249,29 @@ Required: `fullName`, `line1`, `city`, `postalCode`, `country` (two letters, sto
 | GET | `/products` | List published products |
 | GET | `/products/:slug` | Product with variants, images, rating summary |
 | GET | `/products/:slug/reviews` | Approved reviews (paginated) |
-| GET | `/categories` | Category tree (nested) |
-| GET | `/categories/:slug` | Category details with breadcrumb |
-| GET | `/brands` | Active brands |
-| GET | `/brands/:slug` | Brand details |
+| GET | `/categories` | Category tree (nested) (`built`) |
+| GET | `/categories/:slug` | Category details with breadcrumb (`built`) |
+| GET | `/brands` | Active brands (`built`) |
+| GET | `/brands/:slug` | Brand details (`built`) |
 | GET | `/banners` | Active home banners, ordered |
 | GET | `/search/suggest?q=` | Up to 8 title suggestions |
+
+**Brands and categories** (no token needed)
+
+```json
+// GET /brands            -> data: [ { "id", "name", "slug", "description", "logoUrl" } ]  (A to Z)
+// GET /categories        -> data: [ { "id", "name", "slug", "description", "imageUrl", "children": [ ...same shape... ] } ]
+// GET /categories/:slug  -> data: { "id", "name", "slug", "description", "imageUrl",
+//                                   "breadcrumb": [ { "name", "slug" } ],   // top-level category first, this one last
+//                                   "children": [ ...direct active children... ] }
+```
+
+> **Status (`built`):** brands and categories work.
+>
+> - Only active records are shown. An inactive brand is `404`, like an unknown slug.
+> - Categories are ordered by `position`, then name. **An inactive category hides everything below it**: its children disappear from the tree and answer `404` by slug, even if they are active themselves. Hiding a menu entry hides its whole branch.
+> - `isActive`, `parentId` and `position` are not part of the response; the order of the arrays is the order to show.
+> - The tree is built in memory from the active categories (a shop has tens, not thousands), so the rule lives in one place.
 
 **GET `/products` query**
 

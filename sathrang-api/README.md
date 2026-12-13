@@ -71,7 +71,8 @@ What has been built so far on the way to roadmap step 1. Each row is one branch 
 | Refresh cookie and sessions: `/auth/refresh` with rotation and reuse detection, `/auth/logout`, `/auth/logout-all` (migration `add_session_family`) | `feat/auth-refresh-sessions` | done |
 | Passwords: `/auth/forgot-password`, `/auth/reset-password`, `/auth/change-password` (5 a minute per IP), `mail` module (SMTP, log-only in development) | `feat/auth-password` | done |
 | Profile: `GET /me`, `PATCH /me` (name, phone, country) | `feat/users-me` | done |
-| Addresses: `GET`, `POST`, `PATCH`, `DELETE /me/addresses` with default shipping and billing rules | `feat/users-addresses` | done on the branch |
+| Addresses: `GET`, `POST`, `PATCH`, `DELETE /me/addresses` with default shipping and billing rules | `feat/users-addresses` | done |
+| Public brands and categories: `GET /brands`, `/brands/:slug`, `/categories` (tree), `/categories/:slug` (breadcrumb) | `feat/catalog-taxonomy` | done on the branch |
 
 ## Folder structure
 
