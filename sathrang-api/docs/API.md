@@ -246,8 +246,8 @@ Required: `fullName`, `line1`, `city`, `postalCode`, `country` (two letters, sto
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/products` | List published products |
-| GET | `/products/:slug` | Product with variants, images, rating summary |
+| GET | `/products` | List published products (`built`) |
+| GET | `/products/:slug` | Product with variants, images, rating summary (`built`) |
 | GET | `/products/:slug/reviews` | Approved reviews (paginated) |
 | GET | `/categories` | Category tree (nested) (`built`) |
 | GET | `/categories/:slug` | Category details with breadcrumb (`built`) |
@@ -284,7 +284,7 @@ Required: `fullName`, `line1`, `city`, `postalCode`, `country` (two letters, sto
 | `inStock` | boolean | Only products with a variant in stock |
 | `isFeatured`, `isNew` | boolean | Home page collections |
 | `onSale` | boolean | Variant has `compareAtCents` greater than `priceCents` |
-| `sort` | string | `price`, `-price`, `title`, `-createdAt` (default), `-popularity` |
+| `sort` | string | `price`, `-price`, `title`, `-createdAt` (default). `-popularity` is planned and needs orders |
 | `page`, `limit` | integer | See pagination |
 
 **Product list item**
@@ -332,6 +332,14 @@ Required: `fullName`, `line1`, `city`, `postalCode`, `country` (two letters, sto
 ```
 
 `stock` is exposed only as `inStock` plus a capped number (for example `"stock": 10` means 10 or more) to avoid leaking exact inventory.
+
+> **Status (`built`):** product list and detail work.
+>
+> - A product is visible only if it is `PUBLISHED`, has an active variant and its category and all parents are active. Otherwise it is not listed and `404` by slug.
+> - `minPrice`, `maxPrice`, `inStock` and `onSale` must all be true for the same variant. `inStock=false` and `onSale=false` do not filter.
+> - `priceFromCents`, `compareAtFromCents` and price sorting use the cheapest active variant, whatever the filters.
+> - An unknown or inactive category or brand gives an empty list. An inactive brand is returned as `null`.
+> - `rating` is `{ "average": null, "count": 0 }` until reviews are built (roadmap step 7).
 
 ---
 

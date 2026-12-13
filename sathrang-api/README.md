@@ -72,7 +72,8 @@ What has been built so far on the way to roadmap step 1. Each row is one branch 
 | Passwords: `/auth/forgot-password`, `/auth/reset-password`, `/auth/change-password` (5 a minute per IP), `mail` module (SMTP, log-only in development) | `feat/auth-password` | done |
 | Profile: `GET /me`, `PATCH /me` (name, phone, country) | `feat/users-me` | done |
 | Addresses: `GET`, `POST`, `PATCH`, `DELETE /me/addresses` with default shipping and billing rules | `feat/users-addresses` | done |
-| Public brands and categories: `GET /brands`, `/brands/:slug`, `/categories` (tree), `/categories/:slug` (breadcrumb) | `feat/catalog-taxonomy` | done on the branch |
+| Public brands and categories: `GET /brands`, `/brands/:slug`, `/categories` (tree), `/categories/:slug` (breadcrumb) | `feat/catalog-taxonomy` | done |
+| Public products: `GET /products` (search, filters, sorting, pagination) and `/products/:slug` | `feat/catalog-products` | done on the branch |
 
 ## Folder structure
 
