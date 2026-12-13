@@ -85,7 +85,7 @@ Every error has the same shape:
 >
 > **Exceptions to the envelope:** `GET /` (API info) and `GET /health` keep their own bodies, because uptime monitors read them. Their errors, such as the health `503`, are not wrapped either.
 
-Business error codes used with 409 or 422: `OUT_OF_STOCK`, `INVALID_COUPON`, `COUPON_EXPIRED`, `EMPTY_CART`, `PAYMENT_FAILED`, `INVALID_STATUS_TRANSITION`.
+Business error codes used with 400, 409 or 422: `INVALID_RESET_TOKEN`, `OUT_OF_STOCK`, `INVALID_COUPON`, `COUPON_EXPIRED`, `EMPTY_CART`, `PAYMENT_FAILED`, `INVALID_STATUS_TRANSITION`.
 
 ### Pagination, sorting, filtering
 
@@ -101,7 +101,7 @@ Business error codes used with 409 or 422: `OUT_OF_STOCK`, `INVALID_COUPON`, `CO
 | Scope | Limit |
 | --- | --- |
 | General | 100 requests per minute per IP |
-| `/auth/login`, `/auth/register`, `/auth/forgot-password` | 5 per minute per IP |
+| `/auth/login`, `/auth/register`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/change-password` | 5 per minute per IP (each route has its own counter) |
 | `/checkout` | 10 per minute per user |
 
 ---
@@ -116,8 +116,8 @@ Business error codes used with 409 or 422: `OUT_OF_STOCK`, `INVALID_COUPON`, `CO
 | POST | `/auth/logout` | Customer | Revoke the current session |
 | POST | `/auth/logout-all` | Customer | Revoke all sessions |
 | POST | `/auth/forgot-password` | Public | Send reset email (always returns 204) |
-| POST | `/auth/reset-password` | Public | Set a new password with a reset token |
-| POST | `/auth/change-password` | Customer | Change password (needs current password) |
+| POST | `/auth/reset-password` | Public | Set a new password with a reset token (`204`) |
+| POST | `/auth/change-password` | Customer | Change password, needs the current password (`204`) |
 
 **POST `/auth/register`**
 
@@ -145,7 +145,7 @@ Rules: email unique and lowercased; password at least 10 characters. Response `2
 
 **POST `/auth/login`** body `{ "email", "password" }`. Response `200` as above. Wrong credentials give `401 UNAUTHORIZED` with the same message for unknown email and wrong password.
 
-> **Status (`built`):** `POST /auth/register` and `POST /auth/login` work and return the user and an access token (15 minutes by default). Both are limited to 5 requests per minute per IP, each route with its own counter. Register and login also set the refresh cookie. `/auth/refresh`, `/auth/logout` and `/auth/logout-all` work too. The password endpoints (`forgot-password`, `reset-password`, `change-password`) come in a later branch.
+> **Status (`built`):** `POST /auth/register` and `POST /auth/login` work and return the user and an access token (15 minutes by default). Both are limited to 5 requests per minute per IP, each route with its own counter. Register and login also set the refresh cookie. `/auth/refresh`, `/auth/logout` and `/auth/logout-all` work too. The password endpoints are described below.
 >
 > - The role is always `CUSTOMER` on registration. A body with `role`, `status` or any other unknown field is rejected with `422`.
 > - The email is trimmed and lowercased before it is stored or compared. A duplicate email returns `409 CONFLICT`.
@@ -162,6 +162,20 @@ Rules: email unique and lowercased; password at least 10 characters. Response `2
 > - **Errors:** every refresh failure is `401 UNAUTHORIZED` with the same message, and the cookie is cleared. A suspended user's family is revoked.
 >
 > **POST `/auth/logout`** (Customer, `204`) revokes the session of the cookie, only if it belongs to the user in the access token, and clears the cookie. **POST `/auth/logout-all`** (Customer, `204`) revokes every session of the user. Both need a valid access token, and an access token that was already issued stays valid until it expires (15 minutes by default).
+
+**POST `/auth/forgot-password`** body `{ "email" }`. Always `204` with an empty body.
+
+**POST `/auth/reset-password`** body `{ "token", "newPassword" }` (10 to 128 characters). `204` on success. The token comes from the link in the email.
+
+**POST `/auth/change-password`** (Customer) body `{ "currentPassword", "newPassword" }`. `204`, and a new refresh cookie is set.
+
+> **Status (`built`):** the three password endpoints work.
+>
+> - **Forgot:** the answer is the same for an unknown email, a suspended account and a real account, so the form cannot be used to find out who has an account. A link is only emailed to an active account, at most once a minute per account. A new link cancels the older ones. The email is sent in the background, and a failure is logged without the link, so the customer can simply ask again.
+> - **The link** is `CLIENT_URL/reset-password?token=...`. The token is 32 random bytes, only its SHA-256 hash is stored, it works once, and it expires after `PASSWORD_RESET_TTL_MINUTES` (60 by default). The client page should remove `?token=` from the address after reading it and send `Referrer-Policy: no-referrer`, so the token does not stay in the history or leak in a `Referer` header.
+> - **Reset:** a token that is unknown, expired or already used gives `400` with `error: INVALID_RESET_TOKEN` and the same message in every case; the page then offers a new link. Setting the password revokes every session of the user, in the same transaction, so every device must log in again. Nobody is logged in by a reset.
+> - **Change:** a wrong current password gives `422 VALIDATION_ERROR` with `details: [{ "field": "currentPassword", ... }]` (not `401`, which a client reads as an expired access token). A new password equal to the current one is `422` on `newPassword`. On success every session is revoked and a new one is started for the calling device, so the user stays logged in there and is logged out everywhere else. As with logout, access tokens already issued stay valid until they expire.
+> - **Email in development:** without `MAIL_HOST` nothing is sent and the email, with its link, is written to the API log. Production refuses to start without `MAIL_HOST` and `MAIL_FROM`.
 
 ---
 

@@ -68,7 +68,8 @@ What has been built so far on the way to roadmap step 1. Each row is one branch 
 | Prisma schema for auth and catalog models, first migration (`init_auth_catalog`) | `chore/prisma-schema` | done on the branch |
 | Seed data: admin user, brands, categories, sample products (`pnpm prisma db seed`) | `chore/prisma-seed` | done on the branch |
 | Users module, `POST /auth/register` and `/auth/login` (5 a minute per IP), global `JwtAuthGuard` with `@Public()`, `RolesGuard` with `@Roles()`, `@CurrentUser()` | `feat/auth-register-login` | done |
-| Refresh cookie and sessions: `/auth/refresh` with rotation and reuse detection, `/auth/logout`, `/auth/logout-all` (migration `add_session_family`) | `feat/auth-refresh-sessions` | done on the branch |
+| Refresh cookie and sessions: `/auth/refresh` with rotation and reuse detection, `/auth/logout`, `/auth/logout-all` (migration `add_session_family`) | `feat/auth-refresh-sessions` | done |
+| Passwords: `/auth/forgot-password`, `/auth/reset-password`, `/auth/change-password` (5 a minute per IP), `mail` module (SMTP, log-only in development) | `feat/auth-password` | done on the branch |
 
 ## Folder structure
 
@@ -137,7 +138,7 @@ Base path: `/api/v1`. Access levels: **Public**, **Customer** (logged in), **Sta
 
 | Module | Main endpoints | Access |
 | --- | --- | --- |
-| Auth | `POST /auth/register`, `/login`, `/refresh`, `/logout`, `/forgot-password`, `/reset-password` | Public |
+| Auth | `POST /auth/register`, `/login`, `/refresh`, `/logout`, `/logout-all`, `/forgot-password`, `/reset-password`, `/change-password` | Public or Customer, see [API.md](docs/API.md#2-auth) |
 | Users | `GET /me`, `PATCH /me`, `/me/addresses`; `GET /admin/users` | Customer; Admin |
 | Catalog (read) | `GET /products`, `/products/:slug`, `/categories`, `/brands` | Public |
 | Catalog (write) | `/admin/products`, `/admin/variants`, `/admin/categories`, `/admin/brands`, `POST /admin/media` | Staff |
@@ -176,7 +177,11 @@ Today the API reads and validates `NODE_ENV`, `PORT`, `CLIENT_URL`, `DATABASE_UR
 | `STRIPE_WEBHOOK_SECRET` | Stripe webhook signing secret |
 | `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` | PayPal credentials |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Image storage (or S3 variables) |
-| `MAIL_HOST`, `MAIL_USER`, `MAIL_PASSWORD`, `MAIL_FROM` | Transactional email |
+| `PASSWORD_RESET_TTL_MINUTES` | Password reset link lifetime, 5 to 1440 (default `60`) |
+| `MAIL_HOST` | SMTP host name only (no protocol or port). Empty in development: emails are written to the log, not sent. **Required in production** |
+| `MAIL_PORT` | SMTP port (default `587`; `465` uses TLS from the start) |
+| `MAIL_USER`, `MAIL_PASSWORD` | SMTP login. Set both or neither |
+| `MAIL_FROM` | Sender, one line, for example `Sathrang <no-reply@example.com>`. **Required in production** (default for development) |
 
 Generate secrets with: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`
 

@@ -72,7 +72,7 @@ Models are added to `schema.prisma` in small steps, each in its own migration, t
 
 **Session** (refresh tokens): `userId`, `familyId`, `refreshTokenHash` (unique), `userAgent?`, `ip?`, `expiresAt`, `revokedAt?`. One row per refresh token: a refresh retires the row and adds a new one with the same `familyId`, so one login is one family. Deleted with the user.
 
-**PasswordResetToken**: `userId`, `tokenHash` (unique), `expiresAt`, `usedAt?`.
+**PasswordResetToken**: `userId`, `tokenHash` (unique), `expiresAt`, `usedAt?`. `usedAt` is set when the link is used, and also when a newer link replaces it or a password reset uses up the others, so an unused, unexpired row is a link that still works. Rows are not deleted yet; the `maintenance` job will remove old ones.
 
 **Address**: `userId`, `label?`, `fullName`, `phone?`, `line1`, `line2?`, `city`, `region?`, `postalCode`, `country`, `isDefaultShipping`, `isDefaultBilling`. Deleted with the user.
 
