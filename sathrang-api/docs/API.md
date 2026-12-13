@@ -349,14 +349,14 @@ Access: **Staff** (brands, categories, products, variants, media). Deleting is a
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/admin/products` | List all statuses (`status`, `search`, `categoryId`, `brandId`) |
-| POST | `/admin/products` | Create product with first variant |
-| GET | `/admin/products/:id` | Full product for editing |
-| PATCH | `/admin/products/:id` | Update fields, status (`DRAFT`, `PUBLISHED`, `ARCHIVED`) |
-| DELETE | `/admin/products/:id` | Delete (only if never ordered) |
-| POST | `/admin/products/:id/variants` | Add variant |
-| PATCH | `/admin/variants/:id` | Update price, SKU, stock settings |
-| DELETE | `/admin/variants/:id` | Delete (only if never ordered) |
+| GET | `/admin/products` | List all statuses (`status`, `search`, `categoryId`, `brandId`) (`built`) |
+| POST | `/admin/products` | Create product with first variant (`built`) |
+| GET | `/admin/products/:id` | Full product for editing (`built`) |
+| PATCH | `/admin/products/:id` | Update fields, status (`DRAFT`, `PUBLISHED`, `ARCHIVED`) (`built`) |
+| DELETE | `/admin/products/:id` | Delete (only without stock history; otherwise archive) (`built`) |
+| POST | `/admin/products/:id/variants` | Add variant (`built`) |
+| PATCH | `/admin/variants/:id` | Update price, SKU, options, low-stock level, active flag (`built`) |
+| DELETE | `/admin/variants/:id` | Delete (only without stock history) (`built`) |
 | POST | `/admin/products/:id/images` | Attach uploaded image (`url`, `alt`, `position`) |
 | PATCH | `/admin/products/:id/images/reorder` | Body `{ "imageIds": ["..."] }` |
 | DELETE | `/admin/images/:id` | Remove image |
@@ -375,6 +375,28 @@ Access: **Staff** (brands, categories, products, variants, media). Deleting is a
 > - Lists are not paginated and include inactive records and `productCount` (categories also `childCount`).
 > - A parent that is unknown, the category itself, one of its children, or deeper than 10 levels is `422` on `parentId`.
 > - Delete returns `204`, or `409` while products (or subcategories) depend on the record.
+
+> **Status (`built`):** admin products and variants work (roles `MANAGER` and `ADMIN`). Images (`/admin/products/:id/images`, `/admin/images/:id`) and `/admin/media` are not built yet.
+>
+> - **List:** `GET /admin/products` returns `{ data, meta }` (`page`, `limit`, newest first) with every status. `search` matches the title, the slug or the SKU of any variant, ignoring case; `%` and `_` are plain text. A row has `id`, `slug`, `title`, `status`, `isFeatured`, `isNew`, `brand`, `category`, `image`, `variantCount`, `totalStock`, `priceFromCents` (cheapest active variant, or `null`) and `lowStock` (an active variant is at or below its `lowStockAt`).
+> - **Detail:** `GET /admin/products/:id` returns the product with `brand`, `category`, all `variants` (exact `stock`, inactive ones included) and `images`.
+> - **Create:** the product and its first variant are saved in one transaction, so a duplicate SKU leaves no product behind. `status` is `DRAFT` when left out. An unknown `categoryId` or `brandId` is `422` on that field. Errors inside the variant name the field, for example `variant.sku`.
+> - **Update:** `PATCH` changes only the fields sent. Renaming does not change the slug. `null` clears `description`, `origin` and `brandId`; `categoryId` cannot be `null`. An empty body is `422`.
+> - **Publish:** `status: "PUBLISHED"` needs at least one active variant, otherwise `422` on `status`.
+> - **Delete:** `204`, or `409` when any variant has stock history (archive the product instead).
+
+**Variants**
+
+`POST /admin/products/:id/variants` takes the same fields as the `variant` object above and returns the variant with `201`.
+
+> **Status (`built`):**
+>
+> - `sku` is stored in uppercase (`sage-50` becomes `SAGE-50`), so one SKU cannot exist in two spellings. A taken SKU is `409`.
+> - `options` is an object of 1 to 10 short text values, for example `{ "size": "50g" }`. `null` removes it on `PATCH`.
+> - `compareAtCents` must be higher than `priceCents`, otherwise `422`. On `PATCH` the new value is checked against the one that stays: raising only the price above the original price is `422` on `priceCents`.
+> - `stock` can be sent only when a variant is created. It is saved as a `PURCHASE` stock movement made by the staff member. `PATCH /admin/variants/:id` has no `stock` field (`422`): stock changes only through a stock movement (section 10).
+> - A published product keeps at least one active variant: switching off the last one is `422` on `isActive`, deleting it is `409`.
+> - Deleting the only variant of a product is `409`. A variant with stock history cannot be deleted (`409`): switch it off with `isActive: false`.
 
 **POST `/admin/products`**
 
