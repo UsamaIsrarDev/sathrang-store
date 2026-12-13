@@ -10,7 +10,7 @@ flowchart LR
   C -->|REST /api/v1| A[sathrang-api<br/>NestJS]
   A --> P[(PostgreSQL)]
   A --> R[(Redis)]
-  A --> I[Image storage<br/>Cloudinary or S3]
+  A --> I[Image storage<br/>AWS S3]
   A --> M[Email provider]
   A <-->|webhooks| S[Stripe]
   A <-->|webhooks| PP[PayPal]
@@ -219,5 +219,8 @@ Hosting is **not decided yet**. Requirements: a long-running Node process (not s
 | 28 | Stock is set once, when a variant is created, and is written as a `PURCHASE` movement. The variant `PATCH` has no `stock` field | The rule is that stock never changes without a `StockMovement`. If `PATCH` could set the number, the history and the stock would drift apart. Later changes go through `/admin/inventory/adjust` |
 | 29 | A published product always has an active variant. Product and variant changes lock the product row (`SELECT ... FOR UPDATE`) before they check this | Publishing and switching off the last variant at the same time both passed their own check, and the shop was left with a published product nobody could buy. Without the lock the integration test fails every time; with it, one request loses |
 | 30 | SKUs are stored in uppercase, and an original price (`compareAtCents`) must be higher than the price | `sage-50` and `SAGE-50` would otherwise be two SKUs for one item in a warehouse. The shop already ignores an original price that is not higher, so rejecting it at the admin stops a mistake from silently showing no sale |
+| 31 | Images are stored in AWS S3 (not Cloudinary). Staff upload through the API (`POST /admin/media`), and the API checks the file before it stores it | The API reads the first bytes of the file and accepts only JPEG, PNG and WebP, so an SVG or a script renamed to `.png` never reaches the bucket. S3 is the standard store, needs no extra vendor and matches the team's stack. A direct browser upload (presigned URL) would skip that check. The cost is that the file passes through the API (5 MB limit); revisit if uploads grow |
+| 32 | A product image must use an address that our own upload returned, and a file is deleted from S3 only when no image, brand or category uses it | Accepting any URL would let staff attach a tracker, or make the API "delete" a file it does not own. A file can be shared (the same address on a product and a brand logo), so counting uses first. A failed S3 delete never fails the request, because the database change is already done; the leftover file only costs space |
+| 33 | `S3_BUCKET` is required in production. Image positions are always `0..n-1`, and image changes lock the product row | A production server that cannot store images should not start. Two staff members adding images at the same time got the same position, and both passed the limit of 10, without the lock. The tests fail without it |
 
 Add a row here for every important decision, with the reason.

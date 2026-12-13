@@ -357,14 +357,14 @@ Access: **Staff** (brands, categories, products, variants, media). Deleting is a
 | POST | `/admin/products/:id/variants` | Add variant (`built`) |
 | PATCH | `/admin/variants/:id` | Update price, SKU, options, low-stock level, active flag (`built`) |
 | DELETE | `/admin/variants/:id` | Delete (only without stock history) (`built`) |
-| POST | `/admin/products/:id/images` | Attach uploaded image (`url`, `alt`, `position`) |
-| PATCH | `/admin/products/:id/images/reorder` | Body `{ "imageIds": ["..."] }` |
-| DELETE | `/admin/images/:id` | Remove image |
+| POST | `/admin/products/:id/images` | Attach an uploaded image (`url`, `alt`, `position`) (`built`) |
+| PATCH | `/admin/products/:id/images/reorder` | Body `{ "imageIds": ["..."] }` (`built`) |
+| DELETE | `/admin/images/:id` | Remove image (`built`) |
 | GET/POST | `/admin/brands` | List, create (`built`) |
 | PATCH/DELETE | `/admin/brands/:id` | Update, delete (`built`) |
 | GET/POST | `/admin/categories` | List flat, create (`parentId` optional) (`built`) |
 | PATCH/DELETE | `/admin/categories/:id` | Update (move), delete (`built`) |
-| POST | `/admin/media` | Upload one image, returns `{ "data": { "url": "..." } }` |
+| POST | `/admin/media` | Upload one image, returns `{ "data": { "url": "..." } }` (`built`) |
 | CRUD | `/admin/banners` | Home banners |
 
 > **Status (`built`):** admin brands and categories work (roles `MANAGER` and `ADMIN`).
@@ -376,7 +376,7 @@ Access: **Staff** (brands, categories, products, variants, media). Deleting is a
 > - A parent that is unknown, the category itself, one of its children, or deeper than 10 levels is `422` on `parentId`.
 > - Delete returns `204`, or `409` while products (or subcategories) depend on the record.
 
-> **Status (`built`):** admin products and variants work (roles `MANAGER` and `ADMIN`). Images (`/admin/products/:id/images`, `/admin/images/:id`) and `/admin/media` are not built yet.
+> **Status (`built`):** admin products and variants work (roles `MANAGER` and `ADMIN`). Images and the upload are described below.
 >
 > - **List:** `GET /admin/products` returns `{ data, meta }` (`page`, `limit`, newest first) with every status. `search` matches the title, the slug or the SKU of any variant, ignoring case; `%` and `_` are plain text. A row has `id`, `slug`, `title`, `status`, `isFeatured`, `isNew`, `brand`, `category`, `image`, `variantCount`, `totalStock`, `priceFromCents` (cheapest active variant, or `null`) and `lowStock` (an active variant is at or below its `lowStockAt`).
 > - **Detail:** `GET /admin/products/:id` returns the product with `brand`, `category`, all `variants` (exact `stock`, inactive ones included) and `images`.
@@ -397,6 +397,19 @@ Access: **Staff** (brands, categories, products, variants, media). Deleting is a
 > - `stock` can be sent only when a variant is created. It is saved as a `PURCHASE` stock movement made by the staff member. `PATCH /admin/variants/:id` has no `stock` field (`422`): stock changes only through a stock movement (section 10).
 > - A published product keeps at least one active variant: switching off the last one is `422` on `isActive`, deleting it is `409`.
 > - Deleting the only variant of a product is `409`. A variant with stock history cannot be deleted (`409`): switch it off with `isActive: false`.
+
+**Images and upload**
+
+Two steps: upload the file, then attach the address it returns to a product.
+
+> **Status (`built`):**
+>
+> - `POST /admin/media` takes `multipart/form-data` with one image in the field `file` and returns `201` with `{ "data": { "url": "..." } }`. The file is stored in S3 under a new random name.
+> - The file is checked by its content, not by its name or the `Content-Type` the client sends. Only JPEG, PNG and WebP are accepted (an SVG can carry scripts, so it is not). Anything else, an empty file or a missing `file` field is `422` on `file`. Over 5 MB is `413`. Without a configured bucket the answer is `503`; an S3 failure is `502`.
+> - `POST /admin/products/:id/images` takes `{ "url", "alt"?, "position"? }` and returns the image with `201`. `url` must be an address that `POST /admin/media` returned; any other address is `422` on `url`. `position` counts from 0 and puts the image there (the others move down); left out, or past the end, the image goes last. The same image twice on one product is `409`. A product has at most 10 images (`422`).
+> - `PATCH /admin/products/:id/images/reorder` takes `{ "imageIds": [...] }`. The list must name every image of the product exactly once, otherwise `422` on `imageIds`. It returns the images in the new order. The first image is the main image in lists and on the product page.
+> - `DELETE /admin/images/:id` returns `204` and closes the gap in the positions. The file is deleted from S3 only when no other product image, brand logo or category image uses the address. If S3 cannot delete it the answer is still `204` (the file stays and is logged).
+> - Deleting a product also deletes the files of its images, unless the product cannot be deleted (`409`).
 
 **POST `/admin/products`**
 

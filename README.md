@@ -41,7 +41,7 @@ Sathrang is an online shop modelled on the live wholesale site [naturaliimport.c
 | ORM | Prisma 7 |
 | Cache and jobs | Redis, BullMQ |
 | Payments | Stripe, PayPal |
-| Images | Cloudinary or AWS S3 (to be decided) |
+| Images | AWS S3 |
 | Tooling | pnpm, oxlint (API), ESLint (client), Prettier, Jest, Playwright, GitHub Actions |
 
 ## Repository layout
