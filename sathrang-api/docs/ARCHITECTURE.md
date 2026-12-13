@@ -208,5 +208,9 @@ Hosting is **not decided yet**. Requirements: a long-running Node process (not s
 | 17 | Wrong current password on change-password is `422` on the field, not `401` | The client treats `401` as an expired access token and refreshes; a field error is shown next to the input |
 | 18 | `MAIL_HOST` and `MAIL_FROM` are required in production; development logs the email instead of sending | A production server that silently cannot send reset emails is worse than one that does not start |
 | 19 | `PATCH /me` cannot change the email, and it is not in the DTO at all | An email change has to be confirmed by a link sent to the new address, or a typo or a stolen session could lock the owner out. Build it with email verification. Leaving the field out of the DTO means the whitelist rejects it, instead of a check that someone could forget |
+| 20 | A user with addresses always has one default shipping and one default billing address; the first address is both | Checkout preselects the defaults, so "no default" and "two defaults" must be impossible. Unsetting a default directly is refused; you move it by making another address the default |
+| 21 | A default address cannot be deleted while others exist, but the only address can | The client page asks the customer to pick a new default first, so a default never changes by accident. With one address there is nothing to pick |
+| 22 | Address writes lock the user's row (`SELECT ... FOR UPDATE`) instead of a partial unique index | Prisma's schema cannot describe a partial index, so `migrate dev` would report drift and propose to drop it. Tested against PostgreSQL: 12 simultaneous requests leave one default each with the lock, and ten defaults without it |
+| 23 | Someone else's address is `404`, not `403`; at most 20 addresses per user | A `403` confirms that the id exists. The limit stops one account from filling the table |
 
 Add a row here for every important decision, with the reason.

@@ -85,7 +85,7 @@ Every error has the same shape:
 >
 > **Exceptions to the envelope:** `GET /` (API info) and `GET /health` keep their own bodies, because uptime monitors read them. Their errors, such as the health `503`, are not wrapped either.
 
-Business error codes used with 400, 409 or 422: `INVALID_RESET_TOKEN`, `OUT_OF_STOCK`, `INVALID_COUPON`, `COUPON_EXPIRED`, `EMPTY_CART`, `PAYMENT_FAILED`, `INVALID_STATUS_TRANSITION`.
+Business error codes used with 400, 409 or 422: `INVALID_RESET_TOKEN`, `ADDRESS_IS_DEFAULT`, `ADDRESS_LIMIT_REACHED`, `OUT_OF_STOCK`, `INVALID_COUPON`, `COUPON_EXPIRED`, `EMPTY_CART`, `PAYMENT_FAILED`, `INVALID_STATUS_TRANSITION`.
 
 ### Pagination, sorting, filtering
 
@@ -185,10 +185,10 @@ Rules: email unique and lowercased; password at least 10 characters. Response `2
 | --- | --- | --- | --- |
 | GET | `/me` | Customer | Current user profile |
 | PATCH | `/me` | Customer | Update name, phone, country (`200` with the profile) |
-| GET | `/me/addresses` | Customer | List own addresses |
-| POST | `/me/addresses` | Customer | Add address |
-| PATCH | `/me/addresses/:id` | Customer | Update own address |
-| DELETE | `/me/addresses/:id` | Customer | Delete own address |
+| GET | `/me/addresses` | Customer | List own addresses, oldest first (`200`) |
+| POST | `/me/addresses` | Customer | Add address (`201` with the address) |
+| PATCH | `/me/addresses/:id` | Customer | Update own address (`200` with the address) |
+| DELETE | `/me/addresses/:id` | Customer | Delete own address (`204`) |
 | GET | `/admin/users` | Admin | List users (`role`, `status`, `search`) |
 | GET | `/admin/users/:id` | Admin | User details with order summary |
 | PATCH | `/admin/users/:id` | Admin | Change role or status |
@@ -205,7 +205,7 @@ Rules: email unique and lowercased; password at least 10 characters. Response `2
 
 **PATCH `/me`** body: any of `firstName`, `lastName` (1 to 100 characters), `phone`, `country` (two letters, stored in capitals).
 
-> **Status (`built`):** `GET /me` and `PATCH /me` work; the address endpoints come in the next branch.
+> **Status (`built`):** `GET /me` and `PATCH /me` work. The address endpoints are described after the address body.
 >
 > - Only the fields that are sent change. `phone` and `country` can be set to `null` to clear them; the names cannot.
 > - An empty body is `422` (`details` names the field `body`).
@@ -229,6 +229,16 @@ Rules: email unique and lowercased; password at least 10 characters. Response `2
   "isDefaultBilling": true
 }
 ```
+
+Required: `fullName`, `line1`, `city`, `postalCode`, `country` (two letters, stored in capitals). Optional: `label`, `phone`, `line2`, `region`, `isDefaultShipping`, `isDefaultBilling` (JSON booleans, the string `"false"` is refused). The response is the address with an `id`, without the owner or timestamps. `PATCH` takes any of these fields, and `label`, `phone`, `line2` and `region` can be `null` to clear them.
+
+> **Status (`built`):** the four address endpoints work.
+>
+> - **Defaults.** A customer with addresses has exactly one default shipping and one default billing address. The first address is both, whatever is sent. Another address with `isDefaultShipping: true` (or billing) on `POST` or `PATCH` takes the flag over from the old one in the same transaction. `false` on the current default is `422` on that field ("make another address the default instead"), so there is never no default.
+> - **Deleting.** A default address cannot be deleted while the customer has other addresses: `409` with `error: ADDRESS_IS_DEFAULT`, and the page asks for a new default first. The only address can always be deleted.
+> - **Limit.** At most 20 addresses per customer: the 21st is `409 ADDRESS_LIMIT_REACHED`.
+> - **Ownership.** An address of someone else, or an unknown id, is `404`, never `403`, so an id cannot be used to learn that an address exists. A malformed id is `400`. `userId` and `id` in a body are rejected as unknown fields.
+> - Requests of one customer at the same time (a double click, two tabs) wait for each other, so the defaults cannot be broken.
 
 ---
 

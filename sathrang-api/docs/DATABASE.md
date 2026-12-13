@@ -74,7 +74,7 @@ Models are added to `schema.prisma` in small steps, each in its own migration, t
 
 **PasswordResetToken**: `userId`, `tokenHash` (unique), `expiresAt`, `usedAt?`. `usedAt` is set when the link is used, and also when a newer link replaces it or a password reset uses up the others, so an unused, unexpired row is a link that still works. Rows are not deleted yet; the `maintenance` job will remove old ones.
 
-**Address**: `userId`, `label?`, `fullName`, `phone?`, `line1`, `line2?`, `city`, `region?`, `postalCode`, `country`, `isDefaultShipping`, `isDefaultBilling`. Deleted with the user.
+**Address**: `userId`, `label?`, `fullName`, `phone?`, `line1`, `line2?`, `city`, `region?`, `postalCode`, `country`, `isDefaultShipping`, `isDefaultBilling`. Deleted with the user. A user with addresses has exactly one `isDefaultShipping` and one `isDefaultBilling` address. The database does not enforce this (a partial unique index is not something Prisma's schema can describe without drift); the `addresses` service does, and locks the user's row (`SELECT ... FOR UPDATE`) in every write so that requests at the same time cannot break it. At most 20 addresses per user.
 
 ### 3.2 Catalog
 
