@@ -7,6 +7,7 @@ import {
   MaxLength,
   ValidateIf,
 } from 'class-validator';
+import { PHONE_MESSAGE, PHONE_PATTERN } from '../../../common/validation/phone';
 import { Trim, UpperCase } from '../../auth/dto/normalize';
 
 /**
@@ -34,9 +35,7 @@ export class UpdateProfileDto {
   @IsOptional()
   @Trim()
   @IsString()
-  @Matches(/^\+?[0-9 ()-]{6,20}$/, {
-    message: 'phone must be a valid phone number, for example +39 333 1234567',
-  })
+  @Matches(PHONE_PATTERN, { message: PHONE_MESSAGE })
   phone?: string | null;
 
   @IsOptional()
