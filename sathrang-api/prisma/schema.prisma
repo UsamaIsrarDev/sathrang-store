@@ -42,6 +42,29 @@ enum CouponType {
   FIXED
 }
 
+enum OrderStatus {
+  PENDING_PAYMENT
+  PAID
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  REFUNDED
+}
+
+enum PaymentProvider {
+  STRIPE
+  PAYPAL
+}
+
+enum PaymentStatus {
+  PENDING
+  AUTHORIZED
+  CAPTURED
+  FAILED
+  REFUNDED
+}
+
 // -----------------------------------------------------------------------------
 // Users and authentication
 // -----------------------------------------------------------------------------
@@ -66,6 +89,7 @@ model User {
   stockMovements      StockMovement[]
   cart                Cart?
   wishlistItems       WishlistItem[]
+  orders              Order[]
 }
 
 // One row per refresh token. Only the hash is stored. Every refresh replaces the
@@ -210,6 +234,7 @@ model ProductVariant {
   product        Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
   stockMovements StockMovement[]
   cartItems      CartItem[]
+  orderItems     OrderItem[]
 
   @@index([productId])
 }
@@ -228,7 +253,6 @@ model ProductImage {
 }
 
 // Audit trail of every stock change. `quantity` is signed.
-// `orderId` becomes a real foreign key when the Order model is added.
 model StockMovement {
   id        String            @id @default(uuid()) @db.Uuid
   variantId String            @db.Uuid
@@ -242,8 +266,11 @@ model StockMovement {
   // History is never deleted with its variant: archive the product instead.
   variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict)
   user    User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  // An order that has moved stock cannot be deleted: the history keeps its proof.
+  order   Order?         @relation(fields: [orderId], references: [id], onDelete: Restrict)
 
   @@index([variantId, createdAt])
+  @@index([orderId])
 }
 
 // -----------------------------------------------------------------------------
@@ -316,6 +343,105 @@ model Coupon {
   isActive         Boolean    @default(true)
   createdAt        DateTime   @default(now())
   updatedAt        DateTime   @updatedAt
+
+  orders Order[]
+}
+
+// -----------------------------------------------------------------------------
+// Orders and payments
+// -----------------------------------------------------------------------------
+
+// `number` is what people see and say (1, 2, 3, ...); the uuid stays in URLs of
+// the API. `userId` is null for a guest order. The addresses are copies made at
+// purchase time, so editing or deleting a saved address changes no past order.
+// The CHECK constraints on the money fields are added by hand in the migration
+// SQL: total = subtotal + shipping + tax - discount.
+model Order {
+  id              String      @id @default(uuid()) @db.Uuid
+  number          Int         @unique @default(autoincrement())
+  userId          String?     @db.Uuid
+  email           String
+  status          OrderStatus @default(PENDING_PAYMENT)
+  currency        String      @db.Char(3)
+  subtotalCents   Int
+  shippingCents   Int
+  discountCents   Int
+  taxCents        Int
+  totalCents      Int
+  couponId        String?     @db.Uuid
+  shippingAddress Json
+  billingAddress  Json
+  carrier         String?
+  trackingNumber  String?
+  note            String?
+  placedAt        DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  // A deleted account keeps its orders (the shop must keep its sales records).
+  // A coupon that an order used cannot be deleted.
+  user           User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
+  coupon         Coupon?              @relation(fields: [couponId], references: [id], onDelete: Restrict)
+  items          OrderItem[]
+  payments       Payment[]
+  statusHistory  OrderStatusHistory[]
+  stockMovements StockMovement[]
+
+  @@index([userId])
+  @@index([status, placedAt])
+  @@index([couponId])
+}
+
+// A snapshot: the title, SKU and price are copied from the variant when the
+// order is created. `variantId` is null if the variant is removed later.
+model OrderItem {
+  id             String  @id @default(uuid()) @db.Uuid
+  orderId        String  @db.Uuid
+  variantId      String? @db.Uuid
+  productTitle   String
+  variantTitle   String
+  sku            String
+  unitPriceCents Int
+  quantity       Int
+  totalCents     Int
+
+  order   Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  variant ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([variantId])
+}
+
+// Every status an order has had, oldest first.
+model OrderStatusHistory {
+  id        String      @id @default(uuid()) @db.Uuid
+  orderId   String      @db.Uuid
+  status    OrderStatus
+  note      String?
+  createdAt DateTime    @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
+}
+
+// One attempt to pay an order. `providerRef` is the Stripe PaymentIntent id or
+// the PayPal order id. The unique pair makes a repeated webhook harmless.
+model Payment {
+  id          String          @id @default(uuid()) @db.Uuid
+  orderId     String          @db.Uuid
+  provider    PaymentProvider
+  status      PaymentStatus   @default(PENDING)
+  amountCents Int
+  currency    String          @db.Char(3)
+  providerRef String?
+  rawEvent    Json? // the last webhook payload, for support
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerRef])
+  @@index([orderId])
 }
 
 // -----------------------------------------------------------------------------

@@ -54,7 +54,7 @@ Models are added to `schema.prisma` in small steps, each in its own migration, t
 | `add_cart_wishlist` | Cart, CartItem, WishlistItem | 4 and 5 | done on the branch |
 | `add_coupons` | Coupon | 5 | done |
 | `add_settings` | Setting | 5 | done |
-| orders | Order, OrderItem, OrderStatusHistory, Payment (and the foreign key from `StockMovement.orderId` to Order) | 5 and 6 | planned |
+| `add_orders` | Order, OrderItem, OrderStatusHistory, Payment (and the foreign key from `StockMovement.orderId` to Order) | 5 and 6 | done on the branch |
 | content | Review (with its rating CHECK), Banner, BlogPost, NewsletterSubscriber, ContactMessage | 7 | planned |
 
 ### 3.1 Users and authentication
@@ -113,7 +113,7 @@ Models are added to `schema.prisma` in small steps, each in its own migration, t
 
 **ProductImage**: `productId`, `url`, `alt?`, `position`.
 
-**StockMovement**: `variantId`, `type` (`PURCHASE`, `SALE`, `ADJUSTMENT`, `RETURN`, `RESERVATION_RELEASE`), `quantity` (signed), `note?`, `orderId?`, `userId?` (who did it; user deleted: set null). A variant that has stock movements cannot be deleted (`Restrict`), so its product is archived instead. `orderId` is a plain column until the Order model exists, then it gets a foreign key.
+**StockMovement**: `variantId`, `type` (`PURCHASE`, `SALE`, `ADJUSTMENT`, `RETURN`, `RESERVATION_RELEASE`), `quantity` (signed), `note?`, `orderId?`, `userId?` (who did it; user deleted: set null). A variant that has stock movements cannot be deleted (`Restrict`), so its product is archived instead. `orderId` is a foreign key to `Order` (`Restrict`): an order that has moved stock cannot be deleted.
 
 ### 3.3 Cart and wishlist
 
@@ -178,6 +178,8 @@ ALTER TABLE "ProductVariant" ADD CONSTRAINT variant_price_non_negative CHECK ("p
 ```
 
 In `add_coupons`: the value is above 0 (at most 100 for a percentage), the usage numbers are not negative, and `startsAt` is before `expiresAt`.
+
+In `add_orders`: `Order` must add up (`total = subtotal - discount + shipping + tax`, no negative amount, discount not above the subtotal), an `OrderItem` total is price times quantity with a quantity above 0, and a `Payment` amount is not negative.
 
 In the migration that adds `Review`:
 

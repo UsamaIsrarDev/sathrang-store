@@ -233,5 +233,6 @@ Hosting is **not decided yet**. Requirements: a long-running Node process (not s
 | 42 | Tax is added on the subtotal after the discount, shipping is not taxed, and the free shipping limit is checked after the discount. To be confirmed with the client | One function (`checkout-totals.ts`) prices a quote and, later, an order. The tax rule depends on where the shop sells |
 | 43 | Guests can quote and check coupons, and will be able to check out | Visitors from adverts should be able to buy without an account. The cart already works with a guest token |
 | 44 | A quote refuses a cart with a line that cannot be bought, and coupon routes have their own rate limits. Codes that were never live answer like unknown ones | The customer must never pay for a different cart than the one shown, and codes must be hard to guess or discover |
+| 45 | An order outlives its user and its coupon: deleting the user sets `Order.userId` to null, and a coupon that an order used cannot be deleted. The database checks that an order adds up | The shop must keep its sales records and its coupon history. A `CHECK` on the money fields stops a bug in the checkout code from saving an order whose total is not the sum of its parts, which would be charged and reported wrongly |
 
 Add a row here for every important decision, with the reason.
