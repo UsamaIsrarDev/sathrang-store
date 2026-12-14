@@ -184,8 +184,8 @@ Today the API reads and validates `NODE_ENV`, `PORT`, `CLIENT_URL`, `DATABASE_UR
 | `COOKIE_SAME_SITE` | `lax` (default), `strict` or `none` for the refresh cookie. `none` is only accepted in production, because the cookie must be Secure |
 | `TRUST_PROXY_HOPS` | Reverse proxies in front of the API, 0 to 5 (default `0`). Set it behind a proxy so the rate limiter sees real visitor IPs |
 | `CLIENT_URL` | Allowed CORS origin and redirect base (default `http://localhost:3000`; required when `NODE_ENV=production`) |
-| `STRIPE_SECRET_KEY` | Stripe server key |
-| `STRIPE_WEBHOOK_SECRET` | Stripe webhook signing secret |
+| `STRIPE_SECRET_KEY` | Stripe secret key (`sk_test_...`). Empty in development: placing an order answers `503`. **Required in production.** A live key (`sk_live_...`) is refused outside production |
+| `STRIPE_WEBHOOK_SECRET` | Signing secret of the webhook endpoint (`whsec_...`), not the API key. Empty in development: the webhook answers `503`. **Required in production.** Locally, `stripe listen --forward-to localhost:4000/api/v1/webhooks/stripe` prints one |
 | `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` | PayPal credentials |
 | `S3_BUCKET` | Bucket for product images. Empty in development: an upload answers `503`. **Required in production** |
 | `S3_REGION` | Bucket region (default `us-east-1`) |
