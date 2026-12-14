@@ -5,5 +5,7 @@ import { CartService } from './cart.service';
 @Module({
   controllers: [CartController],
   providers: [CartService],
+  // Checkout prices the same cart the customer sees.
+  exports: [CartService],
 })
 export class CartModule {}

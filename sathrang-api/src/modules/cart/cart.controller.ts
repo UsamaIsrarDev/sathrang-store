@@ -29,7 +29,7 @@ import { AddCartItemDto } from './dto/add-cart-item.dto';
 import { UpdateCartItemDto } from './dto/update-cart-item.dto';
 
 /** A logged-in user's cart is found by the user, a guest's by the token. */
-function viewerOf(
+export function viewerOf(
   user: AuthUser | undefined,
   token: string | undefined,
 ): Viewer {
