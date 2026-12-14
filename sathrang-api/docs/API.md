@@ -102,7 +102,7 @@ Business error codes used with 400, 409 or 422: `INVALID_RESET_TOKEN`, `ADDRESS_
 | --- | --- |
 | General | 100 requests per minute per IP |
 | `/auth/login`, `/auth/register`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/change-password` | 5 per minute per IP (each route has its own counter) |
-| `/checkout` | 10 per minute per user (planned) |
+| `/checkout` | 10 per minute per IP |
 | `/coupons/validate` | 10 per minute per IP |
 | `/checkout/quote` | 20 per minute per IP |
 
@@ -539,7 +539,7 @@ If requested quantity exceeds stock, the API returns `409 OUT_OF_STOCK` with `de
 | GET | `/admin/orders/:id` | Staff | Full order with payments and history |
 | PATCH | `/admin/orders/:id/status` | Staff | Change status, optional tracking info |
 
-> **Status:** `/coupons/validate` and `/checkout/quote` are `built`. The rest of this section is `planned`. `POST /checkout` will also accept guests; the fields a guest sends for the address are defined when it is built.
+> **Status:** `/coupons/validate`, `/checkout/quote` and `POST /checkout` (without the provider call) are `built`. The rest of this section is `planned`.
 
 **POST `/checkout/quote`** takes `{ "couponCode": "WELCOME10" }` (optional) and uses the cart of the caller.
 
@@ -570,34 +570,69 @@ If requested quantity exceeds stock, the API returns `409 OUT_OF_STOCK` with `de
 | Used up, or cart below the minimum (`details: [{ minSubtotalCents }]`) | `422 INVALID_COUPON` |
 | Expired code | `422 COUPON_EXPIRED` |
 
-**POST `/checkout`**
+**POST `/checkout`** (`built`) turns the caller's cart into an order. It is open to guests (`X-Cart-Token`) and to customers (Bearer token).
 
 ```json
 {
   "email": "anna@example.com",
-  "shippingAddressId": "f12c...",
-  "billingAddressId": "f12c...",
+  "shippingAddress": {
+    "fullName": "Anna Owner",
+    "line1": "1 Main Street",
+    "city": "Berlin",
+    "postalCode": "10115",
+    "country": "DE"
+  },
   "couponCode": "WELCOME10",
   "paymentProvider": "STRIPE",
   "note": "Please ring the bell"
 }
 ```
 
-Server steps, all inside one database transaction: load cart, verify stock, decrement stock, calculate totals, create order with item snapshots, create payment record. Response `201`:
+| Field | Rule |
+| --- | --- |
+| `email` | Required for a guest. A customer's account email is the default |
+| `shippingAddress` or `shippingAddressId` | One of the two is required. `shippingAddressId` is a saved address of the customer; a guest has none (`404`). `shippingAddress` has `fullName`, `line1`, `city`, `postalCode`, `country` and optional `phone`, `line2`, `region`. Sending both is `422` |
+| `billingAddress` or `billingAddressId` | Same rules. Left out, the order is billed to the shipping address |
+| `couponCode` | Optional |
+| `paymentProvider` | `STRIPE` for now. `PAYPAL` is added with its integration |
+| `note` | Optional, at most 500 characters |
+
+The server does everything in **one transaction**, with the cart locked: it re-reads the cart, takes the stock, counts the coupon, saves the order with copies of the items and addresses, the payment (`PENDING`) and the stock history (`SALE`), and empties the cart. Prices are the ones at that moment, so the order can differ from an earlier quote if the shop changed a price. If anything fails, nothing is saved. Rate limit: 10 per minute per IP.
+
+| Case | Answer |
+| --- | --- |
+| Empty cart (also a second request for the same cart) | `400 EMPTY_CART` |
+| A line cannot be bought, or the stock went while paying | `409 OUT_OF_STOCK` with `details: [{ variantId, available }]`; nothing is saved |
+| Code unknown, used up or below its minimum | `422 INVALID_COUPON` (expired: `422 COUPON_EXPIRED`); nothing is saved |
+| No shipping address, no email for a guest, or both an id and an address | `422` on the field |
+| Saved address of someone else, or a saved address from a guest | `404` |
+
+Response `201`:
 
 ```json
 {
   "data": {
-    "order": { "number": 1042, "status": "PENDING_PAYMENT", "totalCents": 1480, "currency": "EUR" },
-    "payment": {
-      "provider": "STRIPE",
-      "clientSecret": "pi_..._secret_..."
-    }
+    "order": {
+      "number": 1042,
+      "status": "PENDING_PAYMENT",
+      "email": "anna@example.com",
+      "currency": "EUR",
+      "subtotalCents": 2000,
+      "discountCents": 200,
+      "shippingCents": 500,
+      "taxCents": 396,
+      "totalCents": 2696,
+      "placedAt": "2026-12-15T10:00:00.000Z",
+      "items": [
+        { "productTitle": "White Sage", "variantTitle": "50 g", "sku": "SAGE-50", "unitPriceCents": 1000, "quantity": 2, "totalCents": 2000 }
+      ]
+    },
+    "payment": { "provider": "STRIPE", "status": "PENDING" }
   }
 }
 ```
 
-For PayPal the `payment` object contains `paypalOrderId`. The client completes payment with the provider SDK. The order becomes `PAID` only after the webhook arrives (see section 8).
+> **Not built yet:** the provider call. The payment has no `providerRef` and the response has no `clientSecret` yet; both arrive with the Stripe integration (next step), which also adds `paypalOrderId` for PayPal. The order becomes `PAID` only after the webhook arrives (see section 8). Unpaid orders are not yet cancelled after 30 minutes, and a cancelled order does not yet give its coupon use back.
 
 **Order status flow**
 
