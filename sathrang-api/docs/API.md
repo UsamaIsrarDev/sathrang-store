@@ -85,7 +85,7 @@ Every error has the same shape:
 >
 > **Exceptions to the envelope:** `GET /` (API info) and `GET /health` keep their own bodies, because uptime monitors read them. Their errors, such as the health `503`, are not wrapped either.
 
-Business error codes used with 400, 409 or 422: `INVALID_RESET_TOKEN`, `ADDRESS_IS_DEFAULT`, `ADDRESS_LIMIT_REACHED`, `OUT_OF_STOCK`, `INVALID_COUPON`, `COUPON_EXPIRED`, `EMPTY_CART`, `PAYMENT_FAILED`, `INVALID_STATUS_TRANSITION`.
+Business error codes used with 400, 409 or 422: `INVALID_RESET_TOKEN`, `ADDRESS_IS_DEFAULT`, `ADDRESS_LIMIT_REACHED`, `WISHLIST_LIMIT_REACHED`, `OUT_OF_STOCK`, `INVALID_COUPON`, `COUPON_EXPIRED`, `EMPTY_CART`, `PAYMENT_FAILED`, `INVALID_STATUS_TRANSITION`.
 
 ### Pagination, sorting, filtering
 
@@ -439,19 +439,19 @@ Two steps: upload the file, then attach the address it returns to a product.
 
 ## 6. Cart and wishlist
 
-The cart belongs to the logged-in user, or to a guest identified by `X-Cart-Token`. The API creates a guest token on the first `POST /cart/items` and returns it in the response.
+The cart belongs to the logged-in user, or to a guest identified by `X-Cart-Token`. The API creates a guest token on the first `POST /cart/items` and returns it in the response as `guestToken`.
 
 | Method | Path | Access | Purpose |
 | --- | --- | --- | --- |
-| GET | `/cart` | Public (token) / Customer | Cart with line totals and warnings |
+| GET | `/cart` | Public (token) / Customer | Cart with line totals and availability of every line |
 | POST | `/cart/items` | Public (token) / Customer | Add `{ "variantId", "quantity" }` (adds to existing line) |
 | PATCH | `/cart/items/:itemId` | Public (token) / Customer | Set quantity |
 | DELETE | `/cart/items/:itemId` | Public (token) / Customer | Remove line |
 | DELETE | `/cart` | Public (token) / Customer | Empty cart |
 | POST | `/cart/merge` | Customer | Merge guest cart (token header) into the user cart after login |
-| GET | `/wishlist` | Customer | Wishlist products |
-| PUT | `/wishlist/:productId` | Customer | Add (idempotent) |
-| DELETE | `/wishlist/:productId` | Customer | Remove |
+| GET | `/wishlist` | Customer | Wishlist products, newest first |
+| PUT | `/wishlist/:productId` | Customer | Add (idempotent), `204` |
+| DELETE | `/wishlist/:productId` | Customer | Remove (idempotent), `204` |
 
 **Cart response**
 
@@ -462,15 +462,19 @@ The cart belongs to the logged-in user, or to a guest identified by `X-Cart-Toke
       {
         "id": "...",
         "variantId": "...",
+        "productId": "...",
+        "productSlug": "white-sage-bundle",
         "productTitle": "White Sage Bundle",
         "variantTitle": "50 g",
         "image": "https://...",
         "unitPriceCents": 590,
         "quantity": 2,
         "lineTotalCents": 1180,
-        "available": true
+        "available": true,
+        "availableQuantity": 10
       }
     ],
+    "itemCount": 2,
     "subtotalCents": 1180,
     "currency": "EUR",
     "guestToken": "g_8f3a..."
@@ -479,6 +483,14 @@ The cart belongs to the logged-in user, or to a guest identified by `X-Cart-Toke
 ```
 
 If requested quantity exceeds stock, the API returns `409 OUT_OF_STOCK` with `details: [{ "variantId", "available" }]`.
+
+> **Status (`built`):** the cart endpoints and the wishlist endpoints work.
+>
+> - **Who owns the cart.** A request with an access token uses the cart of that user, and `X-Cart-Token` is ignored. A request without one uses the guest cart of the token. A token that is missing, malformed or unknown shows an empty cart (`GET`), and a `POST /cart/items` then makes a new cart with a new token. The token is made by the API (256 random bits) and a token sent by a client is never adopted. An invalid or expired access token is `401`, never treated as a guest, so the client refreshes it. A line of another cart, or an unknown id, is `404`; a malformed id is `400`.
+> - **Adding.** `quantity` is the number of units to add (1 to 99) and is added to the line of that variant. The total of a line is at most 99 (`422` on `quantity`). A variant that is switched off, or in a product that is not published, is `404`. More than the stock is `409 OUT_OF_STOCK`; `available` in `details` is at most 10, like `stock` in the product detail. `PATCH` sets the total of the line (1 to 99); to remove a line use `DELETE`. Both return the whole cart.
+> - **Prices and availability.** A line always shows the current price. A line that cannot be bought now (variant off, product not published, or stock below the quantity) stays in the cart with `available: false`, and `availableQuantity` says how many can be bought (0 to 10). `subtotalCents` counts only the available lines, and `itemCount` counts the units of all lines. `DELETE /cart` removes the lines and keeps the cart and its guest token.
+> - **Merge.** `POST /cart/merge` needs an access token and the guest token in `X-Cart-Token`. It adds the guest lines to the customer's lines, deletes the guest cart and returns the cart plus `adjustments: [{ variantId, requested, added }]` for every line that could not be added in full. It never fails on stock and never lowers a quantity the customer already had. It is safe to repeat; with no usable token it just returns the customer's cart.
+> - **Wishlist.** `GET /wishlist` lists the saved products in the shape of the product list, plus `addedAt`, newest first. `PUT` is `204` also when the product is already saved, and `404` for a product a visitor cannot see. `DELETE` is `204` also when it was not saved. A saved product that is hidden later is not listed but stays saved. At most 200 products: the next one is `409 WISHLIST_LIMIT_REACHED`. A guest gets `401`.
 
 ---
 

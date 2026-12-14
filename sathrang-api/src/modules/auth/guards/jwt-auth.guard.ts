@@ -9,6 +9,7 @@ import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
 import { UsersService } from '../../users/users.service';
 import type { AccessTokenPayload, AuthenticatedRequest } from '../auth.types';
+import { OPTIONAL_AUTH_KEY } from '../decorators/optional-auth.decorator';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 
 export const JWT_ALGORITHM = 'HS256';
@@ -20,6 +21,9 @@ function readBearerToken(req: Request): string | undefined {
 
 /**
  * Global guard: every route needs a valid access token unless it is `@Public()`.
+ *
+ * A route with `@OptionalAuth()` also lets a request without any token through
+ * (as a guest). A token that is sent must still be valid.
  *
  * Besides the signature it looks the user up, so a suspended user or a changed
  * role takes effect on the next request, not after the token expires. The
@@ -44,6 +48,13 @@ export class JwtAuthGuard implements CanActivate {
 
     const req = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const token = readBearerToken(req);
+    const isOptional = this.reflector.getAllAndOverride<boolean | undefined>(
+      OPTIONAL_AUTH_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+    if (!token && isOptional) {
+      return true;
+    }
     if (!token) {
       throw new UnauthorizedException('Missing access token');
     }

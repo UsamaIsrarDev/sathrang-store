@@ -93,6 +93,31 @@ export class ProductsService {
     return toDetail(product);
   }
 
+  /**
+   * The products among `ids` that a visitor can see, in the order of `ids`.
+   * Anything the public list would hide (draft, archived, hidden category, no
+   * active variant) is left out. Other modules (the wishlist) use this, so
+   * they never read the catalog tables themselves.
+   */
+  async listVisible(ids: string[]): Promise<ProductListItem[]> {
+    if (ids.length === 0) return [];
+    const categoryIds = idsOf(await this.visibleTree());
+    const products = await this.prisma.product.findMany({
+      where: {
+        id: { in: ids },
+        status: 'PUBLISHED',
+        categoryId: { in: categoryIds },
+        variants: { some: { isActive: true } },
+      },
+      include: RELATIONS,
+    });
+    const byId = new Map(products.map((p) => [p.id, p]));
+    return ids.flatMap((id) => {
+      const product = byId.get(id);
+      return product ? [toListItem(product)] : [];
+    });
+  }
+
   private async visibleTree(): Promise<CategoryNode[]> {
     return buildCategoryTree(
       await this.prisma.category.findMany({ where: { isActive: true } }),

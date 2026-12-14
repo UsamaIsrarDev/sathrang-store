@@ -17,6 +17,9 @@ describe('Database rules (real PostgreSQL)', () => {
   });
 
   beforeEach(async () => {
+    await prisma.cart.deleteMany();
+    await prisma.wishlistItem.deleteMany();
+    await prisma.user.deleteMany();
     await prisma.productImage.deleteMany();
     await prisma.productVariant.deleteMany();
     await prisma.product.deleteMany();
@@ -67,10 +70,13 @@ describe('Database rules (real PostgreSQL)', () => {
         expect.arrayContaining([
           'Address',
           'Brand',
+          'Cart',
+          'CartItem',
           'Category',
           'Product',
           'Session',
           'User',
+          'WishlistItem',
         ]),
       );
     });
@@ -179,6 +185,149 @@ describe('Database rules (real PostgreSQL)', () => {
           },
         }),
       ).rejects.toMatchObject({ code: 'P2002' });
+    });
+  });
+
+  describe('cart and wishlist', () => {
+    let u = 0;
+    async function makeUser() {
+      u += 1;
+      return prisma.user.create({
+        data: {
+          email: `cart${u}@example.com`,
+          passwordHash: 'not-a-real-hash',
+          firstName: 'Cart',
+          lastName: 'Owner',
+        },
+      });
+    }
+
+    async function variantOf(productId: string) {
+      return prisma.productVariant.findFirstOrThrow({ where: { productId } });
+    }
+
+    describe('hand-written CHECK constraints', () => {
+      it('gives a cart exactly one owner', async () => {
+        const user = await makeUser();
+
+        await expect(prisma.cart.create({ data: {} })).rejects.toThrow(
+          /cart_has_one_owner/,
+        );
+        await expect(
+          prisma.cart.create({
+            data: { userId: user.id, guestToken: 'g_both' },
+          }),
+        ).rejects.toThrow(/cart_has_one_owner/);
+        await expect(
+          prisma.cart.update({
+            where: {
+              id: (await prisma.cart.create({ data: { guestToken: 'g_one' } }))
+                .id,
+            },
+            data: { userId: user.id },
+          }),
+        ).rejects.toThrow(/cart_has_one_owner/);
+
+        await prisma.cart.create({ data: { userId: user.id } });
+        await prisma.cart.create({ data: { guestToken: 'g_two' } });
+      });
+
+      it('refuses a cart line with a quantity of 0 or less', async () => {
+        const cart = await prisma.cart.create({ data: { guestToken: 'g_q' } });
+        const variant = await variantOf((await makeProduct()).id);
+
+        for (const quantity of [0, -1]) {
+          await expect(
+            prisma.cartItem.create({
+              data: { cartId: cart.id, variantId: variant.id, quantity },
+            }),
+          ).rejects.toThrow(/cart_item_quantity_positive/);
+        }
+        await prisma.cartItem.create({
+          data: { cartId: cart.id, variantId: variant.id, quantity: 1 },
+        });
+      });
+    });
+
+    describe('relations', () => {
+      it('allows one cart per user and one cart per guest token', async () => {
+        const user = await makeUser();
+        await prisma.cart.create({ data: { userId: user.id } });
+        await prisma.cart.create({ data: { guestToken: 'g_same' } });
+
+        await expect(
+          prisma.cart.create({ data: { userId: user.id } }),
+        ).rejects.toMatchObject({ code: 'P2002' });
+        await expect(
+          prisma.cart.create({ data: { guestToken: 'g_same' } }),
+        ).rejects.toMatchObject({ code: 'P2002' });
+      });
+
+      it('keeps one line per variant in a cart', async () => {
+        const cart = await prisma.cart.create({ data: { guestToken: 'g_l' } });
+        const variant = await variantOf((await makeProduct()).id);
+        const line = { cartId: cart.id, variantId: variant.id, quantity: 1 };
+
+        await prisma.cartItem.create({ data: line });
+
+        await expect(
+          prisma.cartItem.create({ data: line }),
+        ).rejects.toMatchObject({ code: 'P2002' });
+      });
+
+      it('deletes the cart and the wishlist with the user', async () => {
+        const user = await makeUser();
+        const product = await makeProduct();
+        const cart = await prisma.cart.create({ data: { userId: user.id } });
+        await prisma.cartItem.create({
+          data: {
+            cartId: cart.id,
+            variantId: (await variantOf(product.id)).id,
+            quantity: 2,
+          },
+        });
+        await prisma.wishlistItem.create({
+          data: { userId: user.id, productId: product.id },
+        });
+
+        await prisma.user.delete({ where: { id: user.id } });
+
+        expect(await prisma.cart.count()).toBe(0);
+        expect(await prisma.cartItem.count()).toBe(0);
+        expect(await prisma.wishlistItem.count()).toBe(0);
+        expect(await prisma.product.count()).toBe(1);
+      });
+
+      it('removes a deleted variant from the carts, and a deleted product from wishlists', async () => {
+        const user = await makeUser();
+        const product = await makeProduct();
+        const variant = await variantOf(product.id);
+        const cart = await prisma.cart.create({ data: { userId: user.id } });
+        await prisma.cartItem.create({
+          data: { cartId: cart.id, variantId: variant.id, quantity: 1 },
+        });
+        await prisma.wishlistItem.create({
+          data: { userId: user.id, productId: product.id },
+        });
+
+        await prisma.product.delete({ where: { id: product.id } });
+
+        expect(await prisma.cartItem.count()).toBe(0);
+        expect(await prisma.wishlistItem.count()).toBe(0);
+        expect(await prisma.cart.count()).toBe(1);
+      });
+
+      it('lists a product once per user in the wishlist', async () => {
+        const user = await makeUser();
+        const product = await makeProduct();
+        const row = { userId: user.id, productId: product.id };
+
+        await prisma.wishlistItem.create({ data: row });
+
+        await expect(
+          prisma.wishlistItem.create({ data: row }),
+        ).rejects.toMatchObject({ code: 'P2002' });
+      });
     });
   });
 });

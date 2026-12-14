@@ -59,6 +59,8 @@ model User {
   passwordResetTokens PasswordResetToken[]
   addresses           Address[]
   stockMovements      StockMovement[]
+  cart                Cart?
+  wishlistItems       WishlistItem[]
 }
 
 // One row per refresh token. Only the hash is stored. Every refresh replaces the
@@ -169,10 +171,11 @@ model Product {
 
   // A deleted brand leaves its products without a brand. A category that still
   // has products cannot be deleted.
-  brand    Brand?           @relation(fields: [brandId], references: [id], onDelete: SetNull)
-  category Category         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  variants ProductVariant[]
-  images   ProductImage[]
+  brand         Brand?           @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  category      Category         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  variants      ProductVariant[]
+  images        ProductImage[]
+  wishlistItems WishlistItem[]
 
   @@index([categoryId])
   @@index([brandId])
@@ -201,6 +204,7 @@ model ProductVariant {
 
   product        Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
   stockMovements StockMovement[]
+  cartItems      CartItem[]
 
   @@index([productId])
 }
@@ -235,4 +239,54 @@ model StockMovement {
   user    User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([variantId, createdAt])
+}
+
+// -----------------------------------------------------------------------------
+// Cart and wishlist
+// -----------------------------------------------------------------------------
+
+// One cart per user, or one per guest. A guest is identified by `guestToken`, a
+// long random value that the API creates (a client can never choose it).
+// Exactly one of `userId` and `guestToken` is set: that CHECK, and the one on
+// `CartItem.quantity`, are added by hand in the migration SQL.
+model Cart {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String?  @unique @db.Uuid
+  guestToken String?  @unique
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  // A deleted user takes the cart with them.
+  user  User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items CartItem[]
+}
+
+// A cart keeps no price: it always shows the current price of the variant, and
+// an order copies the price when it is created. A variant that is deleted
+// disappears from carts (only a variant without stock history can be deleted).
+model CartItem {
+  id        String   @id @default(uuid()) @db.Uuid
+  cartId    String   @db.Uuid
+  variantId String   @db.Uuid
+  quantity  Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  cart    Cart           @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@unique([cartId, variantId])
+  @@index([variantId])
+}
+
+model WishlistItem {
+  userId    String   @db.Uuid
+  productId String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([userId, productId])
+  @@index([productId])
 }
