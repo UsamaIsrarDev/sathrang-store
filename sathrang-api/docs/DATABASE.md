@@ -51,7 +51,7 @@ Models are added to `schema.prisma` in small steps, each in its own migration, t
 | --- | --- | --- | --- |
 | `init_auth_catalog` | User, Session, PasswordResetToken, Address, Brand, Category, Product, ProductVariant, ProductImage, StockMovement | 1 (schema), used from 2 and 3 | done |
 | `add_session_family` | `Session.familyId` and its index, for refresh token reuse detection | 2 | done on the branch |
-| cart | Cart, CartItem, WishlistItem | 4 and 5 | planned |
+| `add_cart_wishlist` | Cart, CartItem, WishlistItem | 4 and 5 | done on the branch |
 | orders | Coupon, Order, OrderItem, OrderStatusHistory, Payment (and the foreign key from `StockMovement.orderId` to Order) | 5 and 6 | planned |
 | content | Review (with its rating CHECK), Banner, BlogPost, NewsletterSubscriber, ContactMessage, Setting | 7 | planned |
 
