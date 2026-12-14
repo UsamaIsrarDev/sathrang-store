@@ -21,6 +21,7 @@ import { CouponsModule } from './modules/coupons/coupons.module';
 import { HealthModule } from './modules/health/health.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
 import { MediaModule } from './modules/media/media.module';
+import { SettingsModule } from './modules/settings/settings.module';
 import { WishlistModule } from './modules/wishlist/wishlist.module';
 import { PrismaModule } from './prisma/prisma.module';
 
@@ -44,6 +45,7 @@ import { PrismaModule } from './prisma/prisma.module';
     HealthModule,
     InventoryModule,
     MediaModule,
+    SettingsModule,
     WishlistModule,
   ],
   controllers: [AppController],
