@@ -1,0 +1,161 @@
+import {
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import type { Prisma } from '../../generated/prisma/client';
+import { PrismaService } from '../../prisma/prisma.service';
+import { OrdersService } from '../orders/orders.service';
+import {
+  PaymentGateway,
+  type EventSummary,
+  type NewPayment,
+  type PaymentEvent,
+} from './payment-gateway';
+import { decide } from './payment-rules';
+
+@Injectable()
+export class PaymentsService {
+  private readonly logger = new Logger(PaymentsService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly gateway: PaymentGateway,
+    private readonly orders: OrdersService,
+  ) {}
+
+  /**
+   * Asked before an order is made, so a shop without payments set up refuses
+   * the order instead of taking stock for something nobody can pay.
+   */
+  assertAvailable(): void {
+    if (!this.gateway.canCharge()) {
+      throw new ServiceUnavailableException({
+        error: 'PAYMENTS_UNAVAILABLE',
+        message: 'Payments are not available right now',
+      });
+    }
+  }
+
+  /**
+   * Starts the payment of an order that is saved and waiting. On success the
+   * provider's id is saved on the payment and the browser gets what it needs
+   * to pay. When the provider fails, the error goes up and the caller cancels
+   * the order.
+   */
+  async start(payment: NewPayment): Promise<{ clientSecret: string }> {
+    const { ref, clientSecret } = await this.gateway.start(payment);
+    try {
+      await this.prisma.payment.update({
+        where: { id: payment.paymentId },
+        data: { providerRef: ref },
+      });
+    } catch (error) {
+      // Without the id saved, the webhook could never find this payment.
+      await this.gateway.cancel(ref);
+      throw error;
+    }
+    return { clientSecret };
+  }
+
+  /** Stops a payment that was started but will not be completed. */
+  cancel(ref: string): Promise<void> {
+    return this.gateway.cancel(ref);
+  }
+
+  /**
+   * Handles a webhook. The signature is checked first (`400` when it is not
+   * valid, nothing changes), then the event is applied. A valid event is always
+   * accepted, also when it has been handled before: the answer must be `200`,
+   * or the provider keeps sending it.
+   */
+  async handleWebhook(
+    rawBody: Buffer | undefined,
+    signature: string | undefined,
+  ): Promise<void> {
+    const { event, summary } = this.gateway.verify(rawBody, signature);
+    if (event.kind === 'ignored') return;
+    await this.apply(event, summary);
+  }
+
+  private async apply(
+    event: Exclude<PaymentEvent, { kind: 'ignored' }>,
+    summary: EventSummary,
+  ): Promise<void> {
+    const payment = await this.prisma.payment.findUnique({
+      where: {
+        provider_providerRef: { provider: 'STRIPE', providerRef: event.ref },
+      },
+      select: { orderId: true },
+    });
+    if (!payment) {
+      // Not ours (another product on the same Stripe account), or a payment
+      // whose start failed. Nothing to do.
+      this.logger.warn(`Event ${event.eventId}: no payment for ${event.ref}`);
+      return;
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      // The order lock makes two deliveries of one event, or a payment and a
+      // cancellation, take turns. The state is read after it, not before.
+      const order = await this.orders.lock(tx, payment.orderId);
+      const current = await tx.payment.findFirst({
+        where: { orderId: payment.orderId, providerRef: event.ref },
+      });
+      if (!order || !current) return;
+
+      const outcome = decide(event, current, order.status);
+      const data: Prisma.PaymentUpdateInput = {
+        rawEvent: summary as Prisma.InputJsonObject,
+      };
+
+      switch (outcome.action) {
+        case 'capture':
+          await tx.payment.update({
+            where: { id: current.id },
+            data: { ...data, status: 'CAPTURED' },
+          });
+          await this.orders.markPaid(tx, order.id);
+          this.logger.log(`Order ${order.number} paid`);
+          break;
+        case 'capture-cancelled':
+          await tx.payment.update({
+            where: { id: current.id },
+            data: { ...data, status: 'CAPTURED' },
+          });
+          this.logger.error(
+            `Order ${order.number} was paid after it was cancelled: refund it in Stripe (${event.ref})`,
+          );
+          break;
+        case 'fail':
+          // The customer may try another card on the same payment, so the
+          // order keeps waiting. Only the payment shows the failed attempt.
+          await tx.payment.update({
+            where: { id: current.id },
+            data: { ...data, status: 'FAILED' },
+          });
+          break;
+        case 'refund':
+          await tx.payment.update({
+            where: { id: current.id },
+            data: { ...data, status: 'REFUNDED' },
+          });
+          if (outcome.orderRefundable) {
+            await this.orders.markRefunded(tx, order.id);
+          }
+          break;
+        case 'mismatch':
+          this.logger.error(
+            `Order ${order.number}: Stripe reports a different amount or currency for ${event.ref}. The order was not marked paid`,
+          );
+          await tx.payment.update({ where: { id: current.id }, data });
+          break;
+        case 'none':
+          this.logger.log(
+            `Event ${event.eventId} ignored for order ${order.number}: ${outcome.reason}`,
+          );
+          break;
+      }
+    });
+  }
+}

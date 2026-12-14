@@ -604,6 +604,8 @@ The server does everything in **one transaction**, with the cart locked: it re-r
 | Empty cart (also a second request for the same cart) | `400 EMPTY_CART` |
 | A line cannot be bought, or the stock went while paying | `409 OUT_OF_STOCK` with `details: [{ variantId, available }]`; nothing is saved |
 | Code unknown, used up or below its minimum | `422 INVALID_COUPON` (expired: `422 COUPON_EXPIRED`); nothing is saved |
+| Payments are not set up (no Stripe key) | `503 PAYMENTS_UNAVAILABLE`, answered before anything is taken |
+| Stripe cannot start the payment | `502 PAYMENT_PROVIDER_ERROR`. The order is cancelled at once: stock and coupon use come back and **the cart is restored**, so the customer can try again |
 | No shipping address, no email for a guest, or both an id and an address | `422` on the field |
 | Saved address of someone else, or a saved address from a guest | `404` |
 
@@ -627,12 +629,14 @@ Response `201`:
         { "productTitle": "White Sage", "variantTitle": "50 g", "sku": "SAGE-50", "unitPriceCents": 1000, "quantity": 2, "totalCents": 2000 }
       ]
     },
-    "payment": { "provider": "STRIPE", "status": "PENDING" }
+    "payment": { "provider": "STRIPE", "status": "PENDING", "clientSecret": "pi_3Q..._secret_..." }
   }
 }
 ```
 
-> **Not built yet:** the provider call. The payment has no `providerRef` and the response has no `clientSecret` yet; both arrive with the Stripe integration (next step), which also adds `paypalOrderId` for PayPal. The order becomes `PAID` only after the webhook arrives (see section 8). Unpaid orders are not yet cancelled after 30 minutes, and a cancelled order does not yet give its coupon use back.
+The browser passes `clientSecret` to Stripe's SDK (`stripe.confirmPayment`) to take the card. The server saved the Stripe payment id (`providerRef`) on the payment, which is how the webhook finds it. Stripe is asked for the exact `totalCents` of the order, with a key that makes a repeated request safe.
+
+The order becomes `PAID` only when the webhook arrives (see section 8), never because the browser says so. PayPal will add its own field next to `clientSecret`. **Not built yet:** unpaid orders are not cancelled after 30 minutes (the stock of an order that is never paid stays taken until that job exists), and the customer cannot cancel yet. `OrdersService.releaseUnpaid` already does the cancelling, for those two to use.
 
 **Order status flow**
 
@@ -662,7 +666,22 @@ Called by payment providers, not by the client.
 | POST | `/webhooks/stripe` | `Stripe-Signature` header with `STRIPE_WEBHOOK_SECRET` over the raw body |
 | POST | `/webhooks/paypal` | PayPal webhook signature verification |
 
-Handled events: payment succeeded (order `PAID`), payment failed (payment `FAILED`), refund (payment and order `REFUNDED`). Handlers are idempotent (unique `provider + providerRef`). Invalid signature returns `400` and changes nothing. A valid event always gets `200`, even if already processed.
+**Stripe** is set up in the dashboard (Developers > Webhooks) with the endpoint `https://<api host>/api/v1/webhooks/stripe` and these events: `payment_intent.succeeded`, `payment_intent.payment_failed`, `charge.refunded`. Any other event is accepted and ignored.
+
+| Event | What happens |
+| --- | --- |
+| `payment_intent.succeeded` | Payment `CAPTURED`, order `PAID`, a status history row. The amount and currency must equal the payment's; if not, nothing changes and an error is logged |
+| `payment_intent.payment_failed` | Payment `FAILED`. The order **keeps waiting** (`PENDING_PAYMENT`), because the customer can try another card on the same payment. A later success is accepted |
+| `charge.refunded` | Only when the **whole** charge is refunded: payment `REFUNDED` and, for a paid, processing, shipped or delivered order, order `REFUNDED`. A partial refund changes nothing. Stock is not returned automatically; staff record a `RETURN` |
+
+| Case | Answer |
+| --- | --- |
+| Valid event, even one already handled, for an unknown payment, or of a type we ignore | `200 { "received": true }` (not wrapped in `data`) |
+| Missing, wrong or altered signature | `400 INVALID_SIGNATURE`; nothing changes |
+| No `STRIPE_WEBHOOK_SECRET` | `503 WEBHOOKS_UNAVAILABLE`, so Stripe sends the event again later |
+| A database error while applying | `500`, so Stripe sends it again |
+
+The signature is checked over the exact bytes received. The route has no login and no rate limit. Handlers are idempotent: events are applied from the current state of the payment and the order, under a lock on the order, so a repeated, late or simultaneous event does nothing twice. A "failed" that arrives after a success never undoes it. If money arrives for an order that was already **cancelled** (its stock is gone), the payment is recorded `CAPTURED`, the order stays `CANCELLED`, and an error is logged: it must be refunded in Stripe. Each payment keeps a short summary of the last event (ids, amounts, failure code), not the whole payload.
 
 ---
 

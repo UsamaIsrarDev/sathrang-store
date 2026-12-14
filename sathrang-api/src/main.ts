@@ -5,7 +5,9 @@ import { configureApp } from './app.setup';
 import type { AppConfig } from './config/app.config';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  // `rawBody` keeps the exact bytes of each request: a Stripe webhook is signed
+  // over them, and parsed JSON would not match the signature.
+  const app = await NestFactory.create(AppModule, { rawBody: true });
   configureApp(app);
   // Run onModuleDestroy (closes the database connection) on Ctrl+C or SIGTERM.
   app.enableShutdownHooks();

@@ -10,6 +10,7 @@ import { appConfig } from './config/app.config';
 import { authConfig } from './config/auth.config';
 import { validate } from './config/env.validation';
 import { mailConfig } from './config/mail.config';
+import { paymentsConfig } from './config/payments.config';
 import { storageConfig } from './config/storage.config';
 import { AddressesModule } from './modules/addresses/addresses.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -22,6 +23,8 @@ import { CouponsModule } from './modules/coupons/coupons.module';
 import { HealthModule } from './modules/health/health.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
 import { MediaModule } from './modules/media/media.module';
+import { OrdersModule } from './modules/orders/orders.module';
+import { PaymentsModule } from './modules/payments/payments.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { WishlistModule } from './modules/wishlist/wishlist.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -31,7 +34,7 @@ import { PrismaModule } from './prisma/prisma.module';
     ConfigModule.forRoot({
       isGlobal: true,
       cache: true,
-      load: [appConfig, authConfig, mailConfig, storageConfig],
+      load: [appConfig, authConfig, mailConfig, paymentsConfig, storageConfig],
       validate,
     }),
     // General limit: 100 requests per minute per IP. Sensitive routes (login,
@@ -47,6 +50,8 @@ import { PrismaModule } from './prisma/prisma.module';
     HealthModule,
     InventoryModule,
     MediaModule,
+    OrdersModule,
+    PaymentsModule,
     SettingsModule,
     WishlistModule,
   ],
