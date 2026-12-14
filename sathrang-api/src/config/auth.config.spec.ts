@@ -39,6 +39,8 @@ describe('authConfig', () => {
       MAIL_HOST: 'smtp.example.com',
       MAIL_FROM: 'Sathrang <no-reply@example.com>',
       S3_BUCKET: 'sathrang-media',
+      STRIPE_SECRET_KEY: 'sk_live_abcdefgh12345678',
+      STRIPE_WEBHOOK_SECRET: 'whsec_abcdefgh12345678',
     });
     expect(config.refreshCookie.secure).toBe(true);
   });

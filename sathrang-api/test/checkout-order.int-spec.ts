@@ -5,7 +5,9 @@ import type { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import type { PrismaClient } from '../src/generated/prisma/client';
+import { PaymentGateway } from '../src/modules/payments/payment-gateway';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { createFakeStripe } from './helpers/fake-stripe';
 import { createTestDatabase, type TestDatabase } from './helpers/test-database';
 
 interface Body {
@@ -88,6 +90,8 @@ describe('Checkout: place an order (real PostgreSQL)', () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(PrismaService)
       .useValue(prisma)
+      .overrideProvider(PaymentGateway)
+      .useValue(createFakeStripe().gateway)
       .compile();
     app = moduleRef.createNestApplication<INestApplication<App>>();
     configureApp(app);
@@ -148,7 +152,12 @@ describe('Checkout: place an order (real PostgreSQL)', () => {
           },
         ],
       });
-      expect(payment).toEqual({ provider: 'STRIPE', status: 'PENDING' });
+      // The browser gets what it needs to pay, and the order starts unpaid.
+      expect(payment).toEqual({
+        provider: 'STRIPE',
+        status: 'PENDING',
+        clientSecret: expect.stringMatching(/^pi_test_\d+_secret_/) as string,
+      });
 
       const saved = await prisma.order.findUniqueOrThrow({
         where: { number: order.number },
@@ -170,7 +179,12 @@ describe('Checkout: place an order (real PostgreSQL)', () => {
         'PENDING_PAYMENT',
       ]);
       expect(saved.payments).toMatchObject([
-        { provider: 'STRIPE', status: 'PENDING', amountCents: 2696 },
+        {
+          provider: 'STRIPE',
+          status: 'PENDING',
+          amountCents: 2696,
+          providerRef: expect.stringMatching(/^pi_test_\d+$/) as string,
+        },
       ]);
 
       // Stock is taken and written to the history, and the coupon is counted.

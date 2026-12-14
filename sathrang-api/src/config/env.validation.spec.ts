@@ -11,6 +11,10 @@ const mail = {
   MAIL_FROM: 'Sathrang <no-reply@example.com>',
 };
 const storage = { S3_BUCKET: 'sathrang-media' };
+const stripe = {
+  STRIPE_SECRET_KEY: 'sk_live_abcdefgh12345678',
+  STRIPE_WEBHOOK_SECRET: 'whsec_abcdefgh12345678',
+};
 
 describe('validate (environment variables)', () => {
   it('applies defaults when nothing is set', () => {
@@ -64,6 +68,7 @@ describe('validate (environment variables)', () => {
       ...base,
       ...mail,
       ...storage,
+      ...stripe,
       NODE_ENV: 'production',
       CLIENT_URL: 'https://shop.example.com',
     });
@@ -167,6 +172,7 @@ describe('validate (environment variables)', () => {
         ...base,
         ...mail,
         ...storage,
+        ...stripe,
         NODE_ENV: 'production',
         CLIENT_URL: 'https://shop.example.com',
         COOKIE_SAME_SITE: 'none',
@@ -230,9 +236,9 @@ describe('validate (environment variables)', () => {
       expect(() =>
         validate({ ...production, MAIL_HOST: 'smtp.example.com' }),
       ).toThrow(/MAIL_FROM must be set in production/);
-      expect(validate({ ...production, ...mail, ...storage }).MAIL_HOST).toBe(
-        'smtp.example.com',
-      );
+      expect(
+        validate({ ...production, ...mail, ...storage, ...stripe }).MAIL_HOST,
+      ).toBe('smtp.example.com');
     });
 
     it('needs the user and the password together', () => {
@@ -304,6 +310,7 @@ describe('validate (environment variables)', () => {
       const production = {
         ...base,
         ...mail,
+        ...stripe,
         NODE_ENV: 'production',
         CLIENT_URL: 'https://shop.example.com',
       };
@@ -366,6 +373,100 @@ describe('validate (environment variables)', () => {
       }
       expect(message).toContain('S3_REGION');
       expect(message).not.toContain('super-secret-s3-key');
+    });
+  });
+
+  describe('Stripe', () => {
+    it('leaves both values out by default', () => {
+      const env = validate({ ...base });
+      expect(env.STRIPE_SECRET_KEY).toBeUndefined();
+      expect(env.STRIPE_WEBHOOK_SECRET).toBeUndefined();
+    });
+
+    it('accepts a test key and a signing secret', () => {
+      const env = validate({
+        ...base,
+        STRIPE_SECRET_KEY: 'sk_test_abcdefgh12345678',
+        STRIPE_WEBHOOK_SECRET: 'whsec_abcdefgh12345678',
+      });
+      expect(env.STRIPE_SECRET_KEY).toBe('sk_test_abcdefgh12345678');
+      expect(env.STRIPE_WEBHOOK_SECRET).toBe('whsec_abcdefgh12345678');
+    });
+
+    it('treats an empty value as not set', () => {
+      const env = validate({
+        ...base,
+        STRIPE_SECRET_KEY: '',
+        STRIPE_WEBHOOK_SECRET: '',
+      });
+      expect(env.STRIPE_SECRET_KEY).toBeUndefined();
+      expect(env.STRIPE_WEBHOOK_SECRET).toBeUndefined();
+    });
+
+    it('rejects a value of the wrong shape', () => {
+      expect(() => validate({ ...base, STRIPE_SECRET_KEY: 'nope' })).toThrow(
+        /STRIPE_SECRET_KEY must be a Stripe secret key/,
+      );
+      // The publishable key is public and must never be used here.
+      expect(() =>
+        validate({ ...base, STRIPE_SECRET_KEY: 'pk_test_abcdefgh12345678' }),
+      ).toThrow(/STRIPE_SECRET_KEY/);
+      expect(() =>
+        validate({
+          ...base,
+          STRIPE_WEBHOOK_SECRET: 'sk_test_abcdefgh12345678',
+        }),
+      ).toThrow(/STRIPE_WEBHOOK_SECRET must be a Stripe signing secret/);
+    });
+
+    it('requires both in production', () => {
+      const production = {
+        ...base,
+        ...mail,
+        ...storage,
+        NODE_ENV: 'production',
+        CLIENT_URL: 'https://shop.example.com',
+      };
+      expect(() => validate(production)).toThrow(
+        /STRIPE_SECRET_KEY must be set/,
+      );
+      expect(() =>
+        validate({
+          ...production,
+          STRIPE_SECRET_KEY: stripe.STRIPE_SECRET_KEY,
+        }),
+      ).toThrow(/STRIPE_WEBHOOK_SECRET must be set/);
+      expect(validate({ ...production, ...stripe }).STRIPE_SECRET_KEY).toBe(
+        stripe.STRIPE_SECRET_KEY,
+      );
+    });
+
+    it('refuses a live key outside production', () => {
+      expect(() =>
+        validate({ ...base, STRIPE_SECRET_KEY: 'sk_live_abcdefgh12345678' }),
+      ).toThrow(/is a live key/);
+      expect(() =>
+        validate({
+          ...base,
+          NODE_ENV: 'test',
+          STRIPE_SECRET_KEY: 'sk_live_abcdefgh12345678',
+        }),
+      ).toThrow(/is a live key/);
+    });
+
+    it('does not print the secret key in an error', () => {
+      let message = '';
+      try {
+        validate({
+          ...base,
+          STRIPE_SECRET_KEY: 'sk_live_super-secret-value',
+          PORT: 'abc',
+        });
+      } catch (error) {
+        message = (error as Error).message;
+      }
+      expect(message).toContain('is a live key');
+      expect(message).not.toContain('super-secret-value');
     });
   });
 });

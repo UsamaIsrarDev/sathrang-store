@@ -5,7 +5,9 @@ import type { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import type { PrismaClient } from '../src/generated/prisma/client';
+import { PaymentGateway } from '../src/modules/payments/payment-gateway';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { createFakeStripe } from './helpers/fake-stripe';
 import { createTestDatabase, type TestDatabase } from './helpers/test-database';
 
 interface Body {
@@ -80,6 +82,8 @@ describe('Checkout: simultaneous orders (real PostgreSQL)', () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(PrismaService)
       .useValue(prisma)
+      .overrideProvider(PaymentGateway)
+      .useValue(createFakeStripe().gateway)
       .compile();
     app = moduleRef.createNestApplication<INestApplication<App>>();
     configureApp(app);
