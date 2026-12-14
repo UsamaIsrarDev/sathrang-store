@@ -39,5 +39,6 @@ import { ProductsService } from './products.service';
     AdminVariantsService,
     AdminImagesService,
   ],
+  exports: [ProductsService],
 })
 export class CatalogModule {}
