@@ -17,6 +17,7 @@ import { JwtAuthGuard } from './modules/auth/guards/jwt-auth.guard';
 import { RolesGuard } from './modules/auth/guards/roles.guard';
 import { CartModule } from './modules/cart/cart.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
+import { CouponsModule } from './modules/coupons/coupons.module';
 import { HealthModule } from './modules/health/health.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
 import { MediaModule } from './modules/media/media.module';
@@ -39,6 +40,7 @@ import { PrismaModule } from './prisma/prisma.module';
     AddressesModule,
     CartModule,
     CatalogModule,
+    CouponsModule,
     HealthModule,
     InventoryModule,
     MediaModule,
