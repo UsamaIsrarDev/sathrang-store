@@ -578,11 +578,20 @@ Rules: one review per user per product (`409` on duplicate); only customers with
 
 | Method | Path | Access | Purpose |
 | --- | --- | --- | --- |
-| GET | `/admin/inventory` | Staff | Variants with stock (`lowStock=true` filter) |
-| POST | `/admin/inventory/adjust` | Staff | `{ "variantId", "quantity": -3, "type": "ADJUSTMENT", "note": "Damaged" }` |
-| GET | `/admin/inventory/:variantId/movements` | Staff | Stock history |
+| GET | `/admin/inventory` | Staff | Variants with stock (`lowStock=true` filter) (`built`) |
+| POST | `/admin/inventory/adjust` | Staff | `{ "variantId", "quantity": -3, "type": "ADJUSTMENT", "note": "Damaged" }` (`built`) |
+| GET | `/admin/inventory/:variantId/movements` | Staff | Stock history (`built`) |
 
 Stock never changes without a `StockMovement` row. Types: `PURCHASE`, `SALE`, `ADJUSTMENT`, `RETURN`, `RESERVATION_RELEASE`.
+
+> **Status (`built`):** roles `MANAGER` and `ADMIN`.
+>
+> - **List:** `GET /admin/inventory` returns `{ data, meta }` with one row per variant, lowest stock first: `variantId`, `sku`, `variantTitle`, `productId`, `productTitle`, `productStatus`, `stock`, `lowStockAt`, `isActive` and `lowStock` (an active variant at or below `lowStockAt`). Filters: `lowStock=true` (only those) or `false` (only the others), `productId`, and `search` (SKU, variant title or product title; `%` and `_` are plain text).
+> - **Adjust:** `POST /admin/inventory/adjust` returns `201` with `{ "movement": { ... }, "stock": 7 }`, where `stock` is the new total. `quantity` is a whole number that is never 0 (`-3` removes three units, `5` adds five). `type` is `ADJUSTMENT` when left out. Staff can write only `ADJUSTMENT`, `PURCHASE` and `RETURN`; `SALE` and `RESERVATION_RELEASE` belong to orders (`422` on `type`).
+> - `PURCHASE` and `RETURN` need a positive `quantity`; to remove stock use `ADJUSTMENT`. An `ADJUSTMENT` needs a `note` (up to 200 characters), because a correction without a reason cannot be audited.
+> - The stock stays between 0 and 1,000,000. A change that would leave that range is `422` on `quantity` (for example "Only 2 in stock, so 3 cannot be removed") and nothing is written. Two removals at the same time can never take the stock below 0.
+> - An unknown `variantId` is `404`. Stock of an inactive variant or an archived product can be adjusted, for returns.
+> - **History:** `GET /admin/inventory/:variantId/movements` returns `{ data, meta }`, newest first. A row has `id`, `type`, `quantity`, `note`, `orderId` and `user` (`id`, `firstName`, `lastName`, or `null` when the user was deleted). It includes the opening stock written when the variant was created.
 
 ---
 

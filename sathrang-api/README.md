@@ -76,7 +76,8 @@ What has been built so far on the way to roadmap step 1. Each row is one branch 
 | Public products: `GET /products` (search, filters, sorting, pagination) and `/products/:slug` | `feat/catalog-products` | done |
 | Admin brands and categories: `/admin/brands`, `/admin/categories` (create, update, move, delete; staff only) | `feat/admin-brands-categories` | done |
 | Admin products and variants: `/admin/products` (list, create, update, delete), `POST /admin/products/:id/variants`, `PATCH` and `DELETE /admin/variants/:id` (staff only) | `feat/admin-products` | done |
-| Admin media: `POST /admin/media` (image upload to S3), `POST /admin/products/:id/images`, `PATCH /admin/products/:id/images/reorder`, `DELETE /admin/images/:id` (staff only) | `feat/admin-media` | done on the branch |
+| Admin media: `POST /admin/media` (image upload to S3), `POST /admin/products/:id/images`, `PATCH /admin/products/:id/images/reorder`, `DELETE /admin/images/:id` (staff only) | `feat/admin-media` | done |
+| Admin inventory: `GET /admin/inventory` (stock list, low-stock filter), `POST /admin/inventory/adjust` (never below 0, always with a stock movement), `GET /admin/inventory/:variantId/movements` (staff only) | `feat/admin-inventory` | done on the branch |
 
 ## Folder structure
 
