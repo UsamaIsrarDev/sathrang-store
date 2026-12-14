@@ -17,6 +17,7 @@ import { JwtAuthGuard } from './modules/auth/guards/jwt-auth.guard';
 import { RolesGuard } from './modules/auth/guards/roles.guard';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { HealthModule } from './modules/health/health.module';
+import { InventoryModule } from './modules/inventory/inventory.module';
 import { MediaModule } from './modules/media/media.module';
 import { PrismaModule } from './prisma/prisma.module';
 
@@ -36,6 +37,7 @@ import { PrismaModule } from './prisma/prisma.module';
     AddressesModule,
     CatalogModule,
     HealthModule,
+    InventoryModule,
     MediaModule,
   ],
   controllers: [AppController],
