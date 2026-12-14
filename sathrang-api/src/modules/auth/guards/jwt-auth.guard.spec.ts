@@ -2,6 +2,7 @@ import { UnauthorizedException, type ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { JwtService } from '@nestjs/jwt';
 import type { UsersService } from '../../users/users.service';
+import { OPTIONAL_AUTH_KEY } from '../decorators/optional-auth.decorator';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { JwtAuthGuard } from './jwt-auth.guard';
 
@@ -34,6 +35,14 @@ describe('JwtAuthGuard', () => {
       .spyOn(reflector, 'getAllAndOverride')
       .mockImplementation((key) =>
         key === IS_PUBLIC_KEY ? isPublic : undefined,
+      );
+  }
+
+  function markOptional() {
+    jest
+      .spyOn(reflector, 'getAllAndOverride')
+      .mockImplementation((key) =>
+        key === OPTIONAL_AUTH_KEY ? true : undefined,
       );
   }
 
@@ -120,5 +129,61 @@ describe('JwtAuthGuard', () => {
         contextFor({ headers: { authorization: 'Bearer x.y.z' } }),
       ),
     ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  describe('a route with @OptionalAuth()', () => {
+    beforeEach(markOptional);
+
+    it('lets a request without a token through as a guest', async () => {
+      const req: Record<string, unknown> = { headers: {} };
+
+      await expect(guard.canActivate(contextFor(req))).resolves.toBe(true);
+
+      expect(req['user']).toBeUndefined();
+      expect(jwt.verifyAsync).not.toHaveBeenCalled();
+    });
+
+    it('treats a header that is not a Bearer token as no token', async () => {
+      const req = { headers: { authorization: 'Basic dXNlcjpwYXNz' } };
+      await expect(guard.canActivate(contextFor(req))).resolves.toBe(true);
+    });
+
+    it('sets req.user for a valid token', async () => {
+      const req: Record<string, unknown> = {
+        headers: { authorization: 'Bearer good.token.here' },
+      };
+
+      await expect(guard.canActivate(contextFor(req))).resolves.toBe(true);
+
+      expect(req['user']).toEqual({
+        id: 'user-1',
+        email: 'anna@example.com',
+        role: 'CUSTOMER',
+      });
+    });
+
+    it('rejects an invalid or expired token instead of treating it as a guest', async () => {
+      jwt.verifyAsync.mockRejectedValue(new Error('jwt expired'));
+      const req = { headers: { authorization: 'Bearer old.token.here' } };
+
+      await expect(guard.canActivate(contextFor(req))).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+
+    it('rejects the token of a suspended user', async () => {
+      users.findById.mockResolvedValue({ ...activeUser, status: 'SUSPENDED' });
+      const req = { headers: { authorization: 'Bearer good.token.here' } };
+
+      await expect(guard.canActivate(contextFor(req))).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+  });
+
+  it('still requires a token on a route that is not optional', async () => {
+    await expect(
+      guard.canActivate(contextFor({ headers: {} })),
+    ).rejects.toThrow(UnauthorizedException);
   });
 });
