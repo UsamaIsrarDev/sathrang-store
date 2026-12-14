@@ -37,6 +37,11 @@ enum StockMovementType {
   RESERVATION_RELEASE
 }
 
+enum CouponType {
+  PERCENT
+  FIXED
+}
+
 // -----------------------------------------------------------------------------
 // Users and authentication
 // -----------------------------------------------------------------------------
@@ -289,4 +294,38 @@ model WishlistItem {
 
   @@id([userId, productId])
   @@index([productId])
+}
+
+// -----------------------------------------------------------------------------
+// Coupons
+// -----------------------------------------------------------------------------
+
+// `value` is a percentage (1 to 100) for PERCENT and cents for FIXED. The
+// CHECK constraints for the value, the usage numbers and the date window are
+// added by hand in the migration SQL.
+model Coupon {
+  id               String     @id @default(uuid()) @db.Uuid
+  code             String     @unique // stored uppercase
+  type             CouponType
+  value            Int
+  minSubtotalCents Int        @default(0)
+  maxUses          Int? // null means unlimited
+  usedCount        Int        @default(0)
+  startsAt         DateTime?
+  expiresAt        DateTime?
+  isActive         Boolean    @default(true)
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+}
+
+// -----------------------------------------------------------------------------
+// Settings
+// -----------------------------------------------------------------------------
+
+// One row per setting, such as `shipping` or `tax`. The shape of `value` belongs
+// to the key and is checked by the API, both on write and on read.
+model Setting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
 }

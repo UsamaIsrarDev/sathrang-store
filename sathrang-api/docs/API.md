@@ -102,7 +102,9 @@ Business error codes used with 400, 409 or 422: `INVALID_RESET_TOKEN`, `ADDRESS_
 | --- | --- |
 | General | 100 requests per minute per IP |
 | `/auth/login`, `/auth/register`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/change-password` | 5 per minute per IP (each route has its own counter) |
-| `/checkout` | 10 per minute per user |
+| `/checkout` | 10 per minute per user (planned) |
+| `/coupons/validate` | 10 per minute per IP |
+| `/checkout/quote` | 20 per minute per IP |
 
 ---
 
@@ -437,6 +439,34 @@ Two steps: upload the file, then attach the address it returns to a product.
 
 ---
 
+### Coupons (admin)
+
+Access: **Staff**. Status: `built`.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/admin/coupons` | All coupons, newest first (`search`, `page`, `limit`) |
+| POST | `/admin/coupons` | Create |
+| PATCH | `/admin/coupons/:id` | Change the fields that are sent |
+| DELETE | `/admin/coupons/:id` | Delete a coupon that was never used, `204` |
+
+```json
+{
+  "code": "WELCOME10",
+  "type": "PERCENT",
+  "value": 10,
+  "minSubtotalCents": 2000,
+  "maxUses": 100,
+  "startsAt": "2027-01-01T00:00:00Z",
+  "expiresAt": "2027-02-01T00:00:00Z",
+  "isActive": true
+}
+```
+
+`code`, `type` and `value` are required. `code` is 3 to 32 letters, digits, `-` or `_`, stored in capitals. `value` is a percentage (1 to 100) or cents. `maxUses`, `startsAt` and `expiresAt` can be `null` (no limit). Dates need a time and a time zone. `code` and `type` cannot be changed. A taken code is `409`, and so is deleting a used coupon (deactivate it).
+
+---
+
 ## 6. Cart and wishlist
 
 The cart belongs to the logged-in user, or to a guest identified by `X-Cart-Token`. The API creates a guest token on the first `POST /cart/items` and returns it in the response as `guestToken`.
@@ -498,9 +528,9 @@ If requested quantity exceeds stock, the API returns `409 OUT_OF_STOCK` with `de
 
 | Method | Path | Access | Purpose |
 | --- | --- | --- | --- |
-| POST | `/coupons/validate` | Customer | Check a code against the current cart |
-| POST | `/checkout/quote` | Customer | Totals (shipping, discount, tax) without creating an order |
-| POST | `/checkout` | Customer | Create order and start payment |
+| POST | `/coupons/validate` | Public (token) / Customer | Check a code against the current cart |
+| POST | `/checkout/quote` | Public (token) / Customer | Totals (shipping, discount, tax) without creating an order |
+| POST | `/checkout` | Public (token) / Customer | Create order and start payment |
 | GET | `/orders` | Customer | Own orders (`status`, pagination) |
 | GET | `/orders/:number` | Customer | Own order details |
 | POST | `/orders/:number/cancel` | Customer | Cancel while `PENDING_PAYMENT` |
@@ -508,6 +538,37 @@ If requested quantity exceeds stock, the API returns `409 OUT_OF_STOCK` with `de
 | GET | `/admin/orders` | Staff | All orders (`status`, `from`, `to`, `search`) |
 | GET | `/admin/orders/:id` | Staff | Full order with payments and history |
 | PATCH | `/admin/orders/:id/status` | Staff | Change status, optional tracking info |
+
+> **Status:** `/coupons/validate` and `/checkout/quote` are `built`. The rest of this section is `planned`. `POST /checkout` will also accept guests; the fields a guest sends for the address are defined when it is built.
+
+**POST `/checkout/quote`** takes `{ "couponCode": "WELCOME10" }` (optional) and uses the cart of the caller.
+
+```json
+{
+  "data": {
+    "items": [],
+    "currency": "EUR",
+    "coupon": { "code": "WELCOME10", "type": "PERCENT", "value": 10 },
+    "subtotalCents": 2000,
+    "discountCents": 200,
+    "shippingCents": 500,
+    "taxCents": 396,
+    "totalCents": 2696
+  }
+}
+```
+
+`items` are the cart lines (section 6). Tax and the free shipping limit use the subtotal after the discount; shipping is not taxed. A quote saves nothing and does not count the coupon as used.
+
+**POST `/coupons/validate`** takes `{ "code": "WELCOME10" }` and returns `{ "code", "type", "value", "discountCents" }`.
+
+| Case | Answer |
+| --- | --- |
+| Empty cart | `400 EMPTY_CART` |
+| A line that cannot be bought | `409 OUT_OF_STOCK` with `details: [{ variantId, available }]` |
+| Unknown, switched off or not yet started code | `422 INVALID_COUPON` |
+| Used up, or cart below the minimum (`details: [{ minSubtotalCents }]`) | `422 INVALID_COUPON` |
+| Expired code | `422 COUPON_EXPIRED` |
 
 **POST `/checkout`**
 
@@ -617,7 +678,14 @@ Stock never changes without a `StockMovement` row. Types: `PURCHASE`, `SALE`, `A
 | POST | `/contact` | Public | Send message `{ "name", "email", "subject", "message" }` |
 | CRUD | `/admin/blog` | Staff | Manage posts |
 | GET | `/admin/contact-messages` | Staff | Read messages, mark as read |
-| GET/PUT | `/admin/settings/:key` | Admin | Site settings (shipping rates, announcement text) |
+| GET/PUT | `/admin/settings/:key` | Admin | Site settings. `shipping` and `tax` are `built`, announcement text is `planned` |
+
+**Settings** (`built`). `PUT` replaces the whole value, so every field is required.
+
+| Key | Body | Default |
+| --- | --- | --- |
+| `shipping` | `{ "flatRateCents": 500, "freeOverCents": 5000 }` (`freeOverCents: null` turns free shipping off) | `0`, `null` |
+| `tax` | `{ "rateBasisPoints": 2200 }` (2200 is 22%) | `0` |
 
 ---
 
@@ -648,7 +716,8 @@ Stock never changes without a `StockMovement` row. Types: `PURCHASE`, `SALE`, `A
 | --- | :---: | :---: | :---: | :---: |
 | Browse catalog, blog, banners | yes | yes | yes | yes |
 | Cart (guest or own) | yes | yes | yes | yes |
-| Checkout, own orders, addresses, wishlist, reviews | no | yes | yes | yes |
+| Checkout (quote, coupon check, order) | yes | yes | yes | yes |
+| Own orders, addresses, wishlist, reviews | no | yes | yes | yes |
 | Manage catalog, inventory, orders, review moderation | no | no | yes | yes |
 | Manage users, settings | no | no | no | yes |
 | Statistics | no | no | yes | yes |

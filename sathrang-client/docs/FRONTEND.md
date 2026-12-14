@@ -123,7 +123,7 @@ sequenceDiagram
 
 ## 7. Checkout flow
 
-The API requires a logged-in customer for `/checkout` ([API.md](../../sathrang-api/docs/API.md#7-checkout-and-orders)). A guest who clicks Checkout is sent to `/login?next=/checkout`; the guest cart merges on login. Guest checkout is **not** part of the first release.
+Guests can check out as well as customers ([API.md](../../sathrang-api/docs/API.md#7-checkout-and-orders)). A guest sends `X-Cart-Token` and does not have to log in; a guest who does log in has the cart merged first.
 
 ```mermaid
 flowchart TB
@@ -223,7 +223,7 @@ Mock the API at the network layer (MSW), not by mocking hooks, so the real wrapp
 | F2 | React Query for server data, Zustand only for UI | Avoid two sources of truth |
 | F3 | Access token in memory, refresh in httpOnly cookie | Protects against token theft through XSS (matches [ARCHITECTURE.md](../../sathrang-api/docs/ARCHITECTURE.md#5-authentication-design)) |
 | F4 | Filters live in the URL | Shareable links, working back button |
-| F5 | Checkout requires login in release 1 | Matches the API; guest cart merges after login |
+| F5 | Checkout is open to guests | Visitors from adverts can buy without an account |
 | F6 | Tailwind with central tokens | One source of truth for themes (see [UI_DESIGN.md](UI_DESIGN.md)) |
 
 Add a row for every important frontend decision, with the reason.
