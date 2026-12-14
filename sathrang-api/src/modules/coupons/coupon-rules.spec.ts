@@ -1,5 +1,10 @@
 import { FieldValidationException } from '../../common/exceptions/field-validation.exception';
-import { assertCouponTerms, type CouponTerms } from './coupon-rules';
+import type { Coupon } from '../../generated/prisma/client';
+import {
+  assertCouponTerms,
+  assertCouponUsable,
+  type CouponTerms,
+} from './coupon-rules';
 
 const terms = (changes: Partial<CouponTerms> = {}): CouponTerms => ({
   type: 'PERCENT',
@@ -42,5 +47,39 @@ describe('assertCouponTerms', () => {
     expect(() => assertCouponTerms(terms({ startsAt, expiresAt }))).toThrow(
       FieldValidationException,
     );
+  });
+});
+
+describe('assertCouponUsable', () => {
+  const NOW = new Date('2027-01-15T00:00:00Z');
+  const coupon = (changes: Partial<Coupon> = {}): Coupon => ({
+    id: 'id',
+    code: 'WELCOME10',
+    type: 'PERCENT',
+    value: 10,
+    minSubtotalCents: 1000,
+    maxUses: 5,
+    usedCount: 0,
+    startsAt: EARLIER,
+    expiresAt: LATER,
+    isActive: true,
+    createdAt: EARLIER,
+    updatedAt: EARLIER,
+    ...changes,
+  });
+
+  it('returns a coupon that can be used', () => {
+    expect(assertCouponUsable(coupon(), 1000, NOW).code).toBe('WELCOME10');
+  });
+
+  it.each([
+    ['unknown', null, 'not valid'],
+    ['switched off', coupon({ isActive: false }), 'not valid'],
+    ['not started', coupon({ startsAt: LATER }), 'not valid'],
+    ['expired', coupon({ expiresAt: NOW }), 'expired'],
+    ['used up', coupon({ usedCount: 5 }), 'used up'],
+    ['below the minimum', coupon({ minSubtotalCents: 1001 }), 'minimum'],
+  ])('refuses a coupon that is %s', (_, value, message) => {
+    expect(() => assertCouponUsable(value, 1000, NOW)).toThrow(message);
   });
 });
