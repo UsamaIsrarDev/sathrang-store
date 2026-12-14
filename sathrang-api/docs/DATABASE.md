@@ -52,8 +52,10 @@ Models are added to `schema.prisma` in small steps, each in its own migration, t
 | `init_auth_catalog` | User, Session, PasswordResetToken, Address, Brand, Category, Product, ProductVariant, ProductImage, StockMovement | 1 (schema), used from 2 and 3 | done |
 | `add_session_family` | `Session.familyId` and its index, for refresh token reuse detection | 2 | done on the branch |
 | `add_cart_wishlist` | Cart, CartItem, WishlistItem | 4 and 5 | done on the branch |
-| orders | Coupon, Order, OrderItem, OrderStatusHistory, Payment (and the foreign key from `StockMovement.orderId` to Order) | 5 and 6 | planned |
-| content | Review (with its rating CHECK), Banner, BlogPost, NewsletterSubscriber, ContactMessage, Setting | 7 | planned |
+| `add_coupons` | Coupon | 5 | done |
+| `add_settings` | Setting | 5 | done |
+| orders | Order, OrderItem, OrderStatusHistory, Payment (and the foreign key from `StockMovement.orderId` to Order) | 5 and 6 | planned |
+| content | Review (with its rating CHECK), Banner, BlogPost, NewsletterSubscriber, ContactMessage | 7 | planned |
 
 ### 3.1 Users and authentication
 
@@ -153,7 +155,7 @@ Models are added to `schema.prisma` in small steps, each in its own migration, t
 | **BlogPost** | `title`, `slug` (unique), `excerpt?`, `content`, `coverUrl?`, `isPublished`, `publishedAt?` |
 | **NewsletterSubscriber** | `email` (unique) |
 | **ContactMessage** | `name`, `email`, `subject?`, `message`, `isRead` |
-| **Setting** | `key` (primary key), `value` (Json). For example shipping rates, announcement text |
+| **Setting** | `key` (primary key), `value` (Json). Keys `shipping` and `tax` today; the API checks the shape of each |
 
 ## 4. Indexes and constraints
 
@@ -174,6 +176,8 @@ Constraints Prisma cannot express are added by hand at the end of the migration 
 ALTER TABLE "ProductVariant" ADD CONSTRAINT variant_stock_non_negative CHECK ("stock" >= 0);
 ALTER TABLE "ProductVariant" ADD CONSTRAINT variant_price_non_negative CHECK ("priceCents" >= 0);
 ```
+
+In `add_coupons`: the value is above 0 (at most 100 for a percentage), the usage numbers are not negative, and `startsAt` is before `expiresAt`.
 
 In the migration that adds `Review`:
 

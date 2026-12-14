@@ -2,7 +2,7 @@
 
 The map of all documentation for Sathrang Store: what exists, where it lives, who it is for, and the rules for keeping it correct. For a short introduction to the project and how to run it, read the root [README](../README.md) first.
 
-> **Status:** foundation phase. The NestJS scaffold exists in `sathrang-api/` exactly as the Nest CLI generated it, with no custom code yet; everything else is design documentation. Documents are updated in the same pull request as the change they describe.
+> **Status:** backend in progress. Accounts, catalog, inventory, cart, wishlist, coupons, settings and the checkout quote are built in `sathrang-api/`; orders and payments are next, and the frontend is not started. Documents are updated in the same pull request as the change they describe.
 
 ## 1. Project at a glance
 
@@ -70,8 +70,7 @@ Tracked here so they are not forgotten. Remove a row when it is decided and writ
 | 3 | Refresh cookie and domain setup (same parent domain or Next.js proxy) | [FRONTEND.md](../sathrang-client/docs/FRONTEND.md#5-authentication-on-the-client) | Roadmap step 2 (auth) |
 | 4 | `GET /me/reviews` is missing from the API | [PAGES.md](../sathrang-client/docs/PAGES.md#6-gaps-found-while-writing-this-document) (G1) | Roadmap step 7 |
 | 5 | Public endpoint for announcement text and safe settings | PAGES.md (G2) | Roadmap step 3 or 7 |
-| 6 | Staff endpoints to manage coupons, or coupons by seed only | PAGES.md (G3) | Roadmap step 5 |
-| 7 | Guest checkout (not in release 1) | [FRONTEND.md](../sathrang-client/docs/FRONTEND.md#7-checkout-flow) | After release 1 |
+| 7 | Confirm the tax rule (decision 42 in ARCHITECTURE.md) | [ARCHITECTURE.md](../sathrang-api/docs/ARCHITECTURE.md#10-decision-log) | Before the first deployment |
 | 8 | Brand colours, fonts and logo | [UI_DESIGN.md](../sathrang-client/docs/UI_DESIGN.md#12-decisions-to-confirm-with-the-client) | Before roadmap step 4 |
 | 9 | Image rights for assets reused from the old project | [OLD_PROJECT.md](OLD_PROJECT.md) | Before any image is committed |
 

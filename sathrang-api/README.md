@@ -80,6 +80,7 @@ What has been built so far on the way to roadmap step 1. Each row is one branch 
 | Admin inventory: `GET /admin/inventory` (stock list, low-stock filter), `POST /admin/inventory/adjust` (never below 0, always with a stock movement), `GET /admin/inventory/:variantId/movements` (staff only) | `feat/admin-inventory` | done |
 | Cart: `GET /cart`, `POST /cart/items`, `PATCH` and `DELETE /cart/items/:itemId`, `DELETE /cart`, `POST /cart/merge` (guest token, migration `add_cart_wishlist`) | `feat/cart` | done on the branch |
 | Wishlist: `GET /wishlist`, `PUT` and `DELETE /wishlist/:productId` | `feat/cart` | done on the branch |
+| Coupons (`/admin/coupons`), shipping and tax settings (`/admin/settings/shipping`, `/tax`), `POST /checkout/quote` and `/coupons/validate` for guests and customers | `feat/checkout-quote` | done on the branch |
 
 ## Folder structure
 
@@ -154,7 +155,7 @@ Base path: `/api/v1`. Access levels: **Public**, **Customer** (logged in), **Sta
 | Catalog (write) | `/admin/products`, `/admin/variants`, `/admin/categories`, `/admin/brands`, `POST /admin/media` | Staff |
 | Cart | `GET/POST/PATCH/DELETE /cart/items`, `POST /cart/merge` | Public (guest token) or Customer |
 | Wishlist | `GET /wishlist`, `PUT/DELETE /wishlist/:productId` | Customer |
-| Checkout | `POST /checkout`, `POST /coupons/validate` | Customer |
+| Checkout | `POST /checkout/quote`, `POST /coupons/validate`, `POST /checkout` (planned) | Public (token) / Customer |
 | Webhooks | `POST /webhooks/stripe`, `POST /webhooks/paypal` | Provider signature |
 | Orders | `GET /orders`, `/orders/:number`; `GET /admin/orders`, `PATCH /admin/orders/:id/status` | Customer; Staff |
 | Reviews | `GET /products/:id/reviews`, `POST /reviews`, `PATCH /admin/reviews/:id` | Public; Customer; Staff |

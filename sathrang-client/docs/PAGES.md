@@ -116,7 +116,7 @@ States: **empty cart** shows `EmptyState` with a Shop button. A line with `avail
 
 | | |
 | --- | --- |
-| Access | Customer (guest is redirected to `/login?next=/checkout`) |
+| Access | Public (guest token) or Customer |
 | Rendering | Client, `noindex`, no server caching |
 | API | `GET /cart`, `GET /me/addresses`, `POST /me/addresses`, `POST /coupons/validate`, `POST /checkout/quote`, `POST /checkout` |
 
@@ -233,7 +233,7 @@ These are mismatches between the pages above and the current API or route map. G
 | --- | --- | --- |
 | G1 | No endpoint lists the logged-in customer's own reviews, but `/account/reviews` needs it | Add `GET /me/reviews` to [API.md](../../sathrang-api/docs/API.md#9-reviews) |
 | G2 | No public endpoint for the **announcement text** or shipping information, and `/admin/settings/:key` is Admin only | Add `GET /settings/public` returning only safe keys |
-| G3 | The API has a `Coupon` table and `/coupons/validate`, but no endpoint for staff to create coupons | Add `/admin/coupons` CRUD (admin page `/admin/coupons`) or decide coupons are created by seed only in release 1 |
+| G3 | Resolved: staff manage coupons with `/admin/coupons` | Build the admin page `/admin/coupons` |
 | G4 | [CLIENT.md](../CLIENT.md) lists `/checkout` as "Public / Customer", but the API requires Customer | **Fixed** in the same pull request that added this document |
 | G5 | CLIENT.md route map misses routes used here: `/reset-password`, `/checkout/processing`, `/checkout/success`, `/account/orders/[number]`, `/account/profile`, `/admin/products/new`, `/admin/products/[id]`, `/admin/orders/[id]`, `/admin/banners`, `/admin/blog`, `/admin/messages` | **Fixed** in the same pull request: route table in CLIENT.md updated |
 | G6 | `GET /products` has no way to fetch related products except by category | Accepted for release 1 (category query, exclude current in the client) |
