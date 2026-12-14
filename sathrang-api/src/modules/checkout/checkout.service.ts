@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { FieldValidationException } from '../../common/exceptions/field-validation.exception';
@@ -24,6 +25,8 @@ import {
 } from '../cart/cart.service';
 import { STOCK_CAP } from '../catalog/product-view';
 import { assertCouponUsable } from '../coupons/coupon-rules';
+import { OrdersService } from '../orders/orders.service';
+import { PaymentsService } from '../payments/payments.service';
 import { SettingsService } from '../settings/settings.service';
 import { calculateTotals, discountFor, type Totals } from './checkout-totals';
 import type { PlaceOrderDto } from './dto/place-order.dto';
@@ -68,8 +71,22 @@ export interface PlacedOrder {
     placedAt: Date;
     items: PlacedItem[];
   };
-  /** The payment is started by the provider integration (next step). */
-  payment: { provider: PaymentProvider; status: PaymentStatus };
+  payment: {
+    provider: PaymentProvider;
+    status: PaymentStatus;
+    /** What the browser needs to pay with the provider's SDK. */
+    clientSecret: string;
+  };
+}
+
+/** An order that is saved and waits for its payment to be started. */
+interface CreatedOrder {
+  order: PlacedOrder['order'];
+  provider: PaymentProvider;
+  status: PaymentStatus;
+  orderId: string;
+  paymentId: string;
+  cartId: string;
 }
 
 const emptyCart = () =>
@@ -88,10 +105,14 @@ function outOfStock(details: { variantId: string; available: number }[]) {
 
 @Injectable()
 export class CheckoutService {
+  private readonly logger = new Logger(CheckoutService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly cart: CartService,
     private readonly settings: SettingsService,
+    private readonly payments: PaymentsService,
+    private readonly orders: OrdersService,
   ) {}
 
   /**
@@ -138,8 +159,15 @@ export class CheckoutService {
   /**
    * Turns the cart into an order, in one transaction: the stock is taken, the
    * coupon is counted, the order, its payment and the stock history are
-   * written, and the cart is emptied. Nothing is paid yet: the order waits in
-   * `PENDING_PAYMENT` and only a payment webhook can mark it paid.
+   * written, and the cart is emptied. Then the payment is started with the
+   * provider, and the browser gets what it needs to pay. Nothing is paid yet:
+   * the order waits in `PENDING_PAYMENT` and only a payment webhook can mark
+   * it paid.
+   *
+   * The provider is called after the transaction, not inside it, so a slow
+   * provider never holds the stock rows. If the provider fails, the order is
+   * cancelled at once: the stock and the coupon use come back, and so does the
+   * cart, so the customer can try again.
    *
    * Everything is decided inside the transaction, with the cart row locked, so
    * two clicks on "Pay" make one order (the second finds an empty cart) and two
@@ -167,12 +195,14 @@ export class CheckoutService {
       dto.billingAddressId,
       dto.billingAddress,
     );
+    // Before anything is taken: an order that cannot be paid must not hold stock.
+    this.payments.assertAvailable();
     const [shipping, tax] = await Promise.all([
       this.settings.get('shipping'),
       this.settings.get('tax'),
     ]);
 
-    return this.prisma.$transaction(async (tx) => {
+    const created = await this.prisma.$transaction(async (tx) => {
       const shippingAddress = await this.snapshot(tx, user, shippingChoice);
       const billingAddress = billingChoice
         ? await this.snapshot(tx, user, billingChoice)
@@ -304,6 +334,11 @@ export class CheckoutService {
 
       const [payment] = order.payments;
       return {
+        orderId: order.id,
+        paymentId: payment!.id,
+        cartId: cart.id,
+        provider: payment!.provider,
+        status: payment!.status,
         order: {
           number: order.number,
           status: order.status,
@@ -320,12 +355,57 @@ export class CheckoutService {
             totalCents: item.totalCents,
           })),
         },
+      } satisfies CreatedOrder;
+    });
+
+    try {
+      const { clientSecret } = await this.payments.start({
+        paymentId: created.paymentId,
+        orderNumber: created.order.number,
+        amountCents: created.order.totalCents,
+        currency: created.order.currency,
+      });
+      return {
+        order: created.order,
         payment: {
-          provider: payment!.provider,
-          status: payment!.status,
+          provider: created.provider,
+          status: created.status,
+          clientSecret,
         },
       };
-    });
+    } catch (error) {
+      await this.abandon(created);
+      throw error;
+    }
+  }
+
+  /**
+   * The payment could not be started, so nobody will ever pay this order.
+   * Cancel it and give the cart back. A failure here is logged, and the
+   * original error is still the one the customer sees.
+   */
+  private async abandon(created: CreatedOrder): Promise<void> {
+    try {
+      const returned = await this.orders.releaseUnpaid(
+        created.orderId,
+        'Payment could not be started',
+      );
+      if (returned && returned.length > 0) {
+        await this.prisma.cartItem.createMany({
+          data: returned.map(({ variantId, quantity }) => ({
+            cartId: created.cartId,
+            variantId,
+            quantity,
+          })),
+          // Something the customer added meanwhile stays as it is.
+          skipDuplicates: true,
+        });
+      }
+    } catch (error) {
+      this.logger.error(
+        `Order ${created.order.number} could not be cancelled after a payment error: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   /**

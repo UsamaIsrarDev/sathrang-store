@@ -151,6 +151,25 @@ export class EnvironmentVariables {
   @IsOptional()
   @IsUrl({ require_tld: false, require_protocol: true })
   S3_PUBLIC_URL?: string;
+
+  // Stripe, from the dashboard (Developers > API keys). Without them the API
+  // still runs, but placing an order answers 503, because an order that
+  // cannot be paid must not take stock. Both are required in production.
+  @IsOptional()
+  @Matches(/^(sk|rk)_(test|live)_\S{8,}$/, {
+    message:
+      'STRIPE_SECRET_KEY must be a Stripe secret key (sk_test_... or sk_live_...)',
+  })
+  STRIPE_SECRET_KEY?: string;
+
+  // The signing secret of the webhook endpoint (starts with whsec_). It is not
+  // the API key: it proves that a webhook really comes from Stripe.
+  @IsOptional()
+  @Matches(/^whsec_\S{8,}$/, {
+    message:
+      'STRIPE_WEBHOOK_SECRET must be a Stripe signing secret (whsec_...)',
+  })
+  STRIPE_WEBHOOK_SECRET?: string;
 }
 
 const DEFAULT_CLIENT_URL = 'http://localhost:3000';
@@ -168,6 +187,8 @@ const OPTIONAL_KEYS = [
   'S3_ACCESS_KEY_ID',
   'S3_SECRET_ACCESS_KEY',
   'S3_PUBLIC_URL',
+  'STRIPE_SECRET_KEY',
+  'STRIPE_WEBHOOK_SECRET',
 ] as const;
 
 function withoutEmptyValues(
@@ -215,6 +236,29 @@ export function validate(
   if (env.NODE_ENV === NodeEnv.Production && !env.S3_BUCKET) {
     messages.push(
       'S3_BUCKET must be set in production, or product images cannot be uploaded',
+    );
+  }
+
+  if (env.NODE_ENV === NodeEnv.Production) {
+    if (!env.STRIPE_SECRET_KEY) {
+      messages.push(
+        'STRIPE_SECRET_KEY must be set in production, or no order can be paid',
+      );
+    }
+    if (!env.STRIPE_WEBHOOK_SECRET) {
+      messages.push(
+        'STRIPE_WEBHOOK_SECRET must be set in production, or paid orders are never confirmed',
+      );
+    }
+  }
+
+  // A live key in a development or test run would charge real cards.
+  if (
+    env.NODE_ENV !== NodeEnv.Production &&
+    env.STRIPE_SECRET_KEY?.includes('_live_')
+  ) {
+    messages.push(
+      'STRIPE_SECRET_KEY is a live key: use a test key (sk_test_...) outside production',
     );
   }
 
