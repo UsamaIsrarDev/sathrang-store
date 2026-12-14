@@ -317,3 +317,15 @@ model Coupon {
   createdAt        DateTime   @default(now())
   updatedAt        DateTime   @updatedAt
 }
+
+// -----------------------------------------------------------------------------
+// Settings
+// -----------------------------------------------------------------------------
+
+// One row per setting, such as `shipping` or `tax`. The shape of `value` belongs
+// to the key and is checked by the API, both on write and on read.
+model Setting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
