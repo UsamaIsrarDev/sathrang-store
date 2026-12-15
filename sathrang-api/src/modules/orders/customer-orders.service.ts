@@ -94,6 +94,7 @@ export class CustomerOrdersService {
     const result = await this.payments.cancelUnpaidOrder(
       owned.id,
       'Cancelled by the customer',
+      userId,
     );
     if (result === 'payment-active') {
       throw new ConflictException({

@@ -46,8 +46,25 @@ export class OrdersService {
     tx: Tx,
     orderId: string,
     note = 'Payment refunded',
+    actorId?: string,
   ): Promise<void> {
-    await this.setStatus(tx, orderId, 'REFUNDED', note);
+    await this.setStatus(tx, orderId, 'REFUNDED', note, actorId);
+  }
+
+  /**
+   * The money of a cancelled order went back, which does not change the order:
+   * it stays cancelled. The history still gets a row with the order's own
+   * status, so the refund (and who made it) is not lost.
+   */
+  async recordRefundOnCancelled(
+    tx: Tx,
+    orderId: string,
+    note: string,
+    actorId?: string,
+  ): Promise<void> {
+    await tx.orderStatusHistory.create({
+      data: { orderId, status: 'CANCELLED', note, ...(actorId && { actorId }) },
+    });
   }
 
   /**
@@ -56,6 +73,9 @@ export class OrdersService {
    * payment (marked `FAILED`). It does nothing for an order that is no longer
    * waiting for payment, so a late or repeated call is harmless.
    *
+   * `actorId` is the customer or staff member who asked for it; the expiry
+   * job and a failed payment start have none.
+   *
    * Returns the variants and quantities that were put back, or `null` when
    * there was nothing to cancel. The expiry job and the customer's cancel use
    * this too.
@@ -63,6 +83,7 @@ export class OrdersService {
   async releaseUnpaid(
     orderId: string,
     note: string,
+    actorId?: string,
   ): Promise<{ variantId: string; quantity: number }[] | null> {
     return this.prisma.$transaction(async (tx) => {
       const order = await this.lock(tx, orderId);
@@ -79,7 +100,7 @@ export class OrdersService {
         where: { orderId, status: 'PENDING' },
         data: { status: 'FAILED' },
       });
-      await this.setStatus(tx, orderId, 'CANCELLED', note);
+      await this.setStatus(tx, orderId, 'CANCELLED', note, actorId);
       this.logger.log(`Order ${order.number} cancelled: ${note}`);
       return returned;
     });
@@ -149,6 +170,7 @@ export class OrdersService {
           orderId,
           status: change.to,
           note: change.note ?? DEFAULT_NOTE[change.to] ?? null,
+          actorId: change.actorId,
         },
       });
     });
@@ -212,8 +234,11 @@ export class OrdersService {
     orderId: string,
     status: 'PAID' | 'REFUNDED' | 'CANCELLED',
     note: string,
+    actorId?: string,
   ): Promise<void> {
     await tx.order.update({ where: { id: orderId }, data: { status } });
-    await tx.orderStatusHistory.create({ data: { orderId, status, note } });
+    await tx.orderStatusHistory.create({
+      data: { orderId, status, note, ...(actorId && { actorId }) },
+    });
   }
 }

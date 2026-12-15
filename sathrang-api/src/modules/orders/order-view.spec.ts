@@ -1,5 +1,6 @@
 import {
   isCancellable,
+  statusTimeline,
   toDetail,
   toSummary,
   toTracking,
@@ -171,5 +172,40 @@ describe('toTracking', () => {
     expect(tracked).not.toHaveProperty('shippingAddress');
     expect(tracked).not.toHaveProperty('payment');
     expect(tracked).not.toHaveProperty('note');
+  });
+});
+
+describe('statusTimeline', () => {
+  const at = (minute: number) => new Date(Date.UTC(2026, 11, 15, 10, minute));
+
+  it('keeps each status once, with when it was reached', () => {
+    expect(
+      statusTimeline([
+        { status: 'PENDING_PAYMENT', createdAt: at(0) },
+        { status: 'PAID', createdAt: at(1) },
+        { status: 'CANCELLED', createdAt: at(2) },
+      ]),
+    ).toEqual([
+      { status: 'PENDING_PAYMENT', createdAt: at(0) },
+      { status: 'PAID', createdAt: at(1) },
+      { status: 'CANCELLED', createdAt: at(2) },
+    ]);
+  });
+
+  it('hides the row that only records a refund of a cancelled order', () => {
+    expect(
+      statusTimeline([
+        { status: 'PAID', createdAt: at(1) },
+        { status: 'CANCELLED', createdAt: at(2) },
+        { status: 'CANCELLED', createdAt: at(3) },
+      ]),
+    ).toEqual([
+      { status: 'PAID', createdAt: at(1) },
+      { status: 'CANCELLED', createdAt: at(2) },
+    ]);
+  });
+
+  it('is empty for an empty history', () => {
+    expect(statusTimeline([])).toEqual([]);
   });
 });

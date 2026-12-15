@@ -90,6 +90,7 @@ model User {
   cart                Cart?
   wishlistItems       WishlistItem[]
   orders              Order[]
+  orderStatusChanges  OrderStatusHistory[]
 }
 
 // One row per refresh token. Only the hash is stored. Every refresh replaces the
@@ -417,9 +418,14 @@ model OrderStatusHistory {
   orderId   String      @db.Uuid
   status    OrderStatus
   note      String?
+  // Who made the change: a staff member, or the customer who cancelled. Empty
+  // when the system did it (a payment webhook, the expiry sweep), and for a
+  // guest. A deleted user leaves the row and clears this.
+  actorId   String?     @db.Uuid
   createdAt DateTime    @default(now())
 
   order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([orderId, createdAt])
 }

@@ -7,6 +7,21 @@ import type { AddressSnapshot } from '../checkout/order-rules';
 import { refundProblem } from './order-refund-rules';
 import { nextStatuses } from './order-status-rules';
 
+/** Who made a change, as staff see it. */
+export interface HistoryActor {
+  id: string;
+  email: string;
+  name: string;
+}
+
+export interface AdminHistoryEntry {
+  status: OrderStatus;
+  note: string | null;
+  /** Empty when the system made the change (a webhook, the expiry sweep). */
+  actor: HistoryActor | null;
+  createdAt: Date;
+}
+
 /** The row of the staff order list. */
 export interface AdminOrderSummary {
   id: string;
@@ -55,7 +70,7 @@ export interface AdminOrderDetail extends Omit<AdminOrderSummary, 'itemCount'> {
     createdAt: Date;
   }[];
   /** Staff notes included, unlike the customer's view. */
-  history: { status: OrderStatus; note: string | null; createdAt: Date }[];
+  history: AdminHistoryEntry[];
   /** What staff can do next. */
   allowedStatuses: readonly OrderStatus[];
   /** The refund button: money was received and it can be given back now. */
@@ -141,6 +156,12 @@ export interface AdminOrderRow extends SummaryRow {
     status: OrderStatus;
     note: string | null;
     createdAt: Date;
+    actor: {
+      id: string;
+      email: string;
+      firstName: string;
+      lastName: string;
+    } | null;
   }[];
 }
 
@@ -190,9 +211,16 @@ export function toAdminDetail(order: AdminOrderRow): AdminOrderDetail {
         providerRef: payment.providerRef,
         createdAt: payment.createdAt,
       })),
-    history: order.statusHistory.map(({ status, note, createdAt }) => ({
+    history: order.statusHistory.map(({ status, note, actor, createdAt }) => ({
       status,
       note,
+      actor: actor
+        ? {
+            id: actor.id,
+            email: actor.email,
+            name: `${actor.firstName} ${actor.lastName}`.trim(),
+          }
+        : null,
       createdAt,
     })),
     allowedStatuses: nextStatuses(order.status),

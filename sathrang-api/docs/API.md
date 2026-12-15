@@ -656,7 +656,7 @@ For a logged-in customer, about their **own** orders only (a guest gets `401`). 
 
 `itemCount` is the number of units, not lines.
 
-**GET `/orders/:number`**: the summary fields plus `email`, `subtotalCents`, `discountCents`, `shippingCents`, `taxCents`, `items` (the copies kept at purchase time), `shippingAddress`, `billingAddress`, `note`, `carrier`, `trackingNumber`, `payment` (`{ provider, status }` of the newest attempt, or `null`), `history` (`[{ status, createdAt }]`, without staff notes) and `cancellable`. It never contains anything that can be used to pay, and no internal ids. A number that is not a whole number is `400`.
+**GET `/orders/:number`**: the summary fields plus `email`, `subtotalCents`, `discountCents`, `shippingCents`, `taxCents`, `items` (the copies kept at purchase time), `shippingAddress`, `billingAddress`, `note`, `carrier`, `trackingNumber`, `payment` (`{ provider, status }` of the newest attempt, or `null`), `history` (`[{ status, createdAt }]`, each status once, without staff notes or who made the change) and `cancellable`. It never contains anything that can be used to pay, and no internal ids. A number that is not a whole number is `400`.
 
 **POST `/orders/:number/cancel`**: no body. Only while the order is `PENDING_PAYMENT` (`cancellable: true`). The payment is cancelled at Stripe first, so it can no longer be paid; then the stock and the coupon use come back, the payment is `FAILED` and the history gets `CANCELLED`. Rate limit: 10 per minute per IP.
 
@@ -712,7 +712,7 @@ Roles `MANAGER` and `ADMIN`. A customer gets `403`, a guest `401`.
 **GET `/admin/orders/:id`** (the `id` is the UUID, not the number; a malformed id is `400`, an unknown one `404`): the summary fields plus `userId`, `couponCode`, the totals, `items` (with `variantId`, which is `null` if the variant was deleted, and `sku`), both addresses, `note`, `carrier`, `trackingNumber`, `updatedAt`, and:
 
 - `payments`: every attempt, oldest first: `id`, `provider`, `status`, `amountCents`, `currency`, `providerRef` (the Stripe payment to look up, for a refund). The raw webhook payload is not included.
-- `history`: `[{ status, note, createdAt }]`, with the staff notes the customer does not see.
+- `history`: `[{ status, note, actor, createdAt }]`, oldest first, with the staff notes the customer does not see. `actor` is who made the change, as `{ id, email, name }`: a staff member, or the customer who cancelled their own order. It is `null` when the system made the change (a payment webhook, the 30 minute expiry) or the person's account was deleted since. The customer and `/track-order` views never show it.
 - `allowedStatuses`: what staff can choose next. It is the list of buttons for the admin page.
 - `refundable`: the refund button (see below).
 
@@ -732,7 +732,7 @@ PAID | PROCESSING | SHIPPED | DELIVERED -> REFUNDED   (only by the Stripe refund
 | `SHIPPED` | `DELIVERED` |
 | `DELIVERED`, `CANCELLED`, `REFUNDED` | nothing |
 
-`PAID` and `REFUNDED` can never be set by hand: they come only from the payment (the webhook), so an order is never paid without money or refunded without a refund. Any other change is `422 INVALID_STATUS_TRANSITION` with the reason in `message`, and nothing changes. Every change is written to `OrderStatusHistory`. Unpaid orders are also cancelled automatically after 30 minutes (a sweep inside the API).
+`PAID` and `REFUNDED` can never be set by hand: they come only from the payment (the webhook), so an order is never paid without money or refunded without a refund. Any other change is `422 INVALID_STATUS_TRANSITION` with the reason in `message`, and nothing changes. Every change is written to `OrderStatusHistory`, with who made it. Unpaid orders are also cancelled automatically after 30 minutes (a sweep inside the API).
 
 **PATCH `/admin/orders/:id/status`**
 
@@ -761,7 +761,7 @@ Cancelling a paid order does not move money. The detail shows `needsRefund: true
 
 | Order | Refund |
 | --- | --- |
-| `CANCELLED` (charged) | Allowed. The payment becomes `REFUNDED`; the order stays `CANCELLED` and its history gets no new row (the stock already came back when it was cancelled) |
+| `CANCELLED` (charged) | Allowed. The payment becomes `REFUNDED`; the order stays `CANCELLED` (the stock already came back when it was cancelled). The history gets one more row, with status `CANCELLED`, the note and the admin as `actor`, so the refund is not lost. The customer's views show `CANCELLED` once |
 | `SHIPPED`, `DELIVERED` | Allowed. The payment becomes `REFUNDED` and the order `REFUNDED`, with the note in the history. The stock does not change: when the goods come back, add a `RETURN` in the inventory |
 | `PAID`, `PROCESSING` | `422 REFUND_NOT_AVAILABLE`: cancel the order first, so the stock comes back, then refund it |
 | Not paid, or already refunded | `422 REFUND_NOT_AVAILABLE` with the reason in `message`; Stripe is not called |

@@ -23,6 +23,7 @@ erDiagram
   User ||--o| Cart : owns
   User ||--o{ WishlistItem : saves
   User ||--o{ Order : places
+  User ||--o{ OrderStatusHistory : changes
   User ||--o{ Review : writes
   Brand ||--o{ Product : groups
   Category ||--o{ Product : contains
@@ -55,6 +56,7 @@ Models are added to `schema.prisma` in small steps, each in its own migration, t
 | `add_coupons` | Coupon | 5 | done |
 | `add_settings` | Setting | 5 | done |
 | `add_orders` | Order, OrderItem, OrderStatusHistory, Payment (and the foreign key from `StockMovement.orderId` to Order) | 5 and 6 | done on the branch |
+| `add_status_history_actor` | `OrderStatusHistory.actorId` and its foreign key to User (`SET NULL`) | 6 | done on the branch |
 | content | Review (with its rating CHECK), Banner, BlogPost, NewsletterSubscriber, ContactMessage | 7 | planned |
 
 ### 3.1 Users and authentication
@@ -140,7 +142,7 @@ Models are added to `schema.prisma` in small steps, each in its own migration, t
 
 **OrderItem**: `orderId`, `variantId?` (null if variant later removed), `productTitle`, `variantTitle`, `sku`, `unitPriceCents`, `quantity`, `totalCents`. These are snapshots.
 
-**OrderStatusHistory**: `orderId`, `status`, `note?`, `createdAt`.
+**OrderStatusHistory**: `orderId`, `status`, `note?`, `actorId?` (the staff member or customer who made the change; empty for the system, and cleared if that user is deleted), `createdAt`.
 
 **Payment**: `orderId`, `provider` (`STRIPE`, `PAYPAL`), `status` (`PENDING`, `AUTHORIZED`, `CAPTURED`, `FAILED`, `REFUNDED`), `amountCents`, `currency`, `providerRef?` (Stripe PaymentIntent id or PayPal order id), `rawEvent` (last webhook payload). Unique on (`provider`, `providerRef`) which makes webhook handling idempotent.
 
