@@ -24,6 +24,7 @@ import { CouponsModule } from './modules/coupons/coupons.module';
 import { HealthModule } from './modules/health/health.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
 import { MediaModule } from './modules/media/media.module';
+import { CustomerOrdersModule } from './modules/orders/customer-orders.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { SettingsModule } from './modules/settings/settings.module';
@@ -55,6 +56,7 @@ import { PrismaModule } from './prisma/prisma.module';
     CatalogModule,
     CheckoutModule,
     CouponsModule,
+    CustomerOrdersModule,
     HealthModule,
     InventoryModule,
     MediaModule,
