@@ -2,6 +2,7 @@ import {
   isCancellable,
   toDetail,
   toSummary,
+  toTracking,
   type OrderRow,
 } from './order-view';
 
@@ -145,5 +146,30 @@ describe('isCancellable', () => {
     ['REFUNDED', false],
   ] as const)('%s: %s', (status, expected) => {
     expect(isCancellable(status)).toBe(expected);
+  });
+});
+
+describe('toTracking', () => {
+  it('shows where the order is and what is in it, and nothing personal', () => {
+    const tracked = toTracking(
+      row({ status: 'SHIPPED', carrier: 'DHL', trackingNumber: 'JD014600' }),
+    );
+    expect(tracked).toMatchObject({
+      number: 1042,
+      status: 'SHIPPED',
+      itemCount: 3,
+      carrier: 'DHL',
+      trackingNumber: 'JD014600',
+      items: [
+        { productTitle: 'White Sage', variantTitle: '50 g', quantity: 2 },
+        { productTitle: 'Palo Santo', variantTitle: '3 sticks', quantity: 1 },
+      ],
+    });
+    const text = JSON.stringify(tracked);
+    expect(text).not.toMatch(/anna@example|Main Street|Berlin|SAGE-50/);
+    expect(tracked).not.toHaveProperty('email');
+    expect(tracked).not.toHaveProperty('shippingAddress');
+    expect(tracked).not.toHaveProperty('payment');
+    expect(tracked).not.toHaveProperty('note');
   });
 });
