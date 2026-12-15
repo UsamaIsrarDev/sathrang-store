@@ -6,6 +6,7 @@ import {
 import { Paginated } from '../../common/pagination';
 import type { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { MailQueueService } from '../mail/mail-queue.service';
 import { PaymentsService } from '../payments/payments.service';
 import { buildOrderWhere } from './admin-order-filters';
 import {
@@ -69,6 +70,7 @@ export class AdminOrdersService {
     private readonly prisma: PrismaService,
     private readonly orders: OrdersService,
     private readonly payments: PaymentsService,
+    private readonly mailQueue: MailQueueService,
   ) {}
 
   async list(
@@ -146,6 +148,10 @@ export class AdminOrdersService {
       trackingNumber: dto.trackingNumber,
       actorId,
     });
+    // After the change is saved. The customer is told about the shipment only.
+    if (dto.status === 'SHIPPED') {
+      await this.mailQueue.enqueue({ type: 'order-shipped', orderId: id });
+    }
     return this.get(id);
   }
 
@@ -155,11 +161,16 @@ export class AdminOrdersService {
     dto: UpdateOrderTrackingDto,
     actorId: string,
   ): Promise<AdminOrderDetail> {
-    await this.orders.correctTracking(id, {
+    const changeId = await this.orders.correctTracking(id, {
       carrier: dto.carrier,
       trackingNumber: dto.trackingNumber,
       note: dto.note,
       actorId,
+    });
+    await this.mailQueue.enqueue({
+      type: 'tracking-corrected',
+      orderId: id,
+      changeId,
     });
     return this.get(id);
   }

@@ -12,6 +12,7 @@ import { validate } from './config/env.validation';
 import { mailConfig } from './config/mail.config';
 import { ordersConfig } from './config/orders.config';
 import { paymentsConfig } from './config/payments.config';
+import { queueConfig } from './config/queue.config';
 import { storageConfig } from './config/storage.config';
 import { AddressesModule } from './modules/addresses/addresses.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -43,6 +44,7 @@ import { PrismaModule } from './prisma/prisma.module';
         mailConfig,
         ordersConfig,
         paymentsConfig,
+        queueConfig,
         storageConfig,
       ],
       validate,

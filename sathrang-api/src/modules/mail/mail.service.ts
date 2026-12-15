@@ -11,7 +11,7 @@ export interface PasswordResetMail {
   expiresInMinutes: number;
 }
 
-interface PlainTextMail {
+export interface PlainTextMail {
   to: string;
   subject: string;
   text: string;
@@ -72,7 +72,7 @@ export class MailService {
     });
   }
 
-  private async send(message: PlainTextMail): Promise<void> {
+  async send(message: PlainTextMail): Promise<void> {
     if (!this.transport) {
       this.logger.log(
         `MAIL_HOST is not set, so this email was not sent.\nTo: ${message.to}\nSubject: ${message.subject}\n\n${message.text}`,

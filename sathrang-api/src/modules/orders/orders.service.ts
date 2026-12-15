@@ -182,7 +182,8 @@ export class OrdersService {
    * Staff fix the carrier or tracking number of an order that is shipped. The
    * status stays as it is. The history gets a row with that same status, the
    * old and the new details, and who changed them. The order is locked first,
-   * so the details are compared with what is stored now.
+   * so the details are compared with what is stored now. Returns the id of
+   * that history row, which identifies the correction.
    */
   async correctTracking(
     orderId: string,
@@ -192,8 +193,8 @@ export class OrdersService {
       note?: string;
       actorId: string;
     },
-  ): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
+  ): Promise<string> {
+    return this.prisma.$transaction(async (tx) => {
       const order = await this.lock(tx, orderId);
       if (!order) throw new NotFoundException('Order not found');
       const stored = await tx.order.findUniqueOrThrow({
@@ -202,14 +203,16 @@ export class OrdersService {
       });
       const next = correctedTracking(order.status, change, stored);
       await tx.order.update({ where: { id: orderId }, data: next });
-      await tx.orderStatusHistory.create({
+      const row = await tx.orderStatusHistory.create({
         data: {
           orderId,
           status: order.status,
           note: trackingNote(stored, next, change.note),
           actorId: change.actorId,
         },
+        select: { id: true },
       });
+      return row.id;
     });
   }
 

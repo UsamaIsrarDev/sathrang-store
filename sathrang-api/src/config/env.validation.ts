@@ -115,6 +115,15 @@ export class EnvironmentVariables {
   })
   MAIL_FROM: string = 'Sathrang <no-reply@sathrang.local>';
 
+  // Redis, for the email queue. Without it (development, tests) order emails
+  // are sent inside the API process, with no retry. Production needs it.
+  @IsOptional()
+  @Matches(/^rediss?:\/\/\S+$/, {
+    message:
+      'REDIS_URL must be a Redis connection string (redis://host:port, or rediss:// for TLS)',
+  })
+  REDIS_URL?: string;
+
   // Image storage (AWS S3, or any S3-compatible service). Without S3_BUCKET
   // the API still runs, but an image upload answers 503. Production needs it.
   @IsOptional()
@@ -189,6 +198,7 @@ const OPTIONAL_KEYS = [
   'MAIL_USER',
   'MAIL_PASSWORD',
   'MAIL_FROM',
+  'REDIS_URL',
   'S3_BUCKET',
   'S3_REGION',
   'S3_ENDPOINT',
@@ -239,6 +249,12 @@ export function validate(
     if (!config['MAIL_FROM']) {
       messages.push('MAIL_FROM must be set in production');
     }
+  }
+
+  if (env.NODE_ENV === NodeEnv.Production && !env.REDIS_URL) {
+    messages.push(
+      'REDIS_URL must be set in production, or order emails are not retried when the mail server is down',
+    );
   }
 
   if (env.NODE_ENV === NodeEnv.Production && !env.S3_BUCKET) {
