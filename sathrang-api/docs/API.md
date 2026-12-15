@@ -538,6 +538,7 @@ If requested quantity exceeds stock, the API returns `409 OUT_OF_STOCK` with `de
 | GET | `/admin/orders` | Staff | All orders (`status`, `from`, `to`, `search`) |
 | GET | `/admin/orders/:id` | Staff | Full order with payments and history |
 | PATCH | `/admin/orders/:id/status` | Staff | Change status, optional tracking info |
+| PATCH | `/admin/orders/:id/tracking` | Staff | Correct the carrier or tracking number of a shipped order |
 | POST | `/admin/orders/:id/refund` | Admin | Refund the whole payment |
 
 > **Status:** `/coupons/validate`, `/checkout/quote`, `POST /checkout`, `GET /orders`, `GET /orders/:number`, `POST /orders/:number/cancel`, `GET /track-order` and the four `/admin/orders` routes are `built`.
@@ -752,6 +753,24 @@ PAID | PROCESSING | SHIPPED | DELIVERED -> REFUNDED   (only by the Stripe refund
 | Cancel a `PAID` or `PROCESSING` order | The stock and the coupon use come back as `RETURN` movements with the staff member's id. The payment stays `CAPTURED`: **refund it in Stripe** |
 | Two people cancel at once | One gets `200`, the other `422`; the stock comes back once |
 | Order not found | `404` |
+
+**PATCH `/admin/orders/:id/tracking`**
+
+```json
+{ "trackingNumber": "JD0146000099999", "note": "Typo in the first number" }
+```
+
+For a wrong carrier or tracking number after the order was shipped. Roles `MANAGER` and `ADMIN`. Send `carrier`, `trackingNumber` or both (up to 100 characters each); a field that is left out keeps its value. `note` (up to 500 characters) is optional. The status does not change. Unknown fields and empty strings are `422`. Response `200` with the order as in the detail.
+
+The history gets one more row, with the order's own status (`SHIPPED` or `DELIVERED`), the actor, and a note that shows the old and the new details, for example `Tracking changed from DHL JD01 to DHL JD02. Typo in the first number`. The customer sees the new details in `/orders` and `/track-order`, each status once, and never that note.
+
+| Case | Answer |
+| --- | --- |
+| `SHIPPED` or `DELIVERED` | `200` |
+| `PENDING_PAYMENT`, `PAID`, `PROCESSING`, `CANCELLED`, `REFUNDED` | `422 TRACKING_NOT_AVAILABLE` with the reason in `message` (before shipping, tracking is sent with the `SHIPPED` change) |
+| Neither `carrier` nor `trackingNumber` sent | `422 VALIDATION_ERROR` on `trackingNumber` |
+| The same details that are stored | `422 TRACKING_UNCHANGED`; nothing is written |
+| Order not found, or a bad id | `404`, `400` |
 
 **POST `/admin/orders/:id/refund`**
 
