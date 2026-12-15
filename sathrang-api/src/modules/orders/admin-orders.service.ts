@@ -49,7 +49,14 @@ const DETAIL = {
     },
   },
   statusHistory: {
-    select: { status: true, note: true, createdAt: true },
+    select: {
+      status: true,
+      note: true,
+      createdAt: true,
+      actor: {
+        select: { id: true, email: true, firstName: true, lastName: true },
+      },
+    },
     orderBy: { createdAt: 'asc' },
   },
 } satisfies Prisma.OrderInclude;
@@ -117,6 +124,7 @@ export class AdminOrdersService {
       const result = await this.payments.cancelUnpaidOrder(
         id,
         dto.note ?? DEFAULT_NOTE.CANCELLED!,
+        actorId,
       );
       if (result === 'payment-active') {
         throw new ConflictException({

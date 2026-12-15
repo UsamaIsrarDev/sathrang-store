@@ -64,10 +64,13 @@ export class PaymentsService {
    * first, so it can no longer be paid. If that fails because the customer is
    * paying at this very moment, the order is left alone: `payment-active`.
    * `not-waiting` means the order was already paid, cancelled or shipped.
+   * `actorId` is the customer or staff member who gave it up, for the history;
+   * the expiry sweep has none.
    */
   async cancelUnpaidOrder(
     orderId: string,
     note: string,
+    actorId?: string,
   ): Promise<'cancelled' | 'not-waiting' | 'payment-active'> {
     // A failed attempt can still be retried by the customer, so it counts too.
     const payments = await this.prisma.payment.findMany({
@@ -83,7 +86,7 @@ export class PaymentsService {
         return 'payment-active';
       }
     }
-    const released = await this.orders.releaseUnpaid(orderId, note);
+    const released = await this.orders.releaseUnpaid(orderId, note, actorId);
     return released ? 'cancelled' : 'not-waiting';
   }
 
@@ -122,9 +125,12 @@ export class PaymentsService {
           where: { id: payment.id },
           data: { status: 'REFUNDED' },
         });
-        if (outcome.orderRefundable && !orderMarked) {
-          await this.orders.markRefunded(tx, orderId, note);
-          orderMarked = true;
+        if (orderMarked) continue;
+        orderMarked = true;
+        if (outcome.orderRefundable) {
+          await this.orders.markRefunded(tx, orderId, note, actorId);
+        } else if (order.status === 'CANCELLED') {
+          await this.orders.recordRefundOnCancelled(tx, orderId, note, actorId);
         }
       }
       this.logger.log(`Order ${order.number} refunded by staff ${actorId}`);
@@ -215,6 +221,12 @@ export class PaymentsService {
           });
           if (outcome.orderRefundable) {
             await this.orders.markRefunded(tx, order.id);
+          } else if (order.status === 'CANCELLED') {
+            await this.orders.recordRefundOnCancelled(
+              tx,
+              order.id,
+              'Payment refunded',
+            );
           }
           break;
         case 'mismatch':

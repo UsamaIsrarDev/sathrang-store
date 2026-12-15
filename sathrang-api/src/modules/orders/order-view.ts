@@ -75,6 +75,18 @@ export interface OrderRow {
   statusHistory: { status: OrderStatus; createdAt: Date }[];
 }
 
+/**
+ * When each status was reached. A row that repeats the status before it (the
+ * note that a cancelled order was refunded) is for staff, not a new status.
+ */
+export function statusTimeline(
+  history: { status: OrderStatus; createdAt: Date }[],
+): { status: OrderStatus; createdAt: Date }[] {
+  return history
+    .filter((entry, index) => entry.status !== history[index - 1]?.status)
+    .map(({ status, createdAt }) => ({ status, createdAt }));
+}
+
 /** An order can be cancelled by the customer only before it is paid. */
 export const isCancellable = (status: OrderStatus): boolean =>
   status === 'PENDING_PAYMENT';
@@ -123,10 +135,7 @@ export function toDetail(order: OrderRow): OrderDetail {
     payment: latest
       ? { provider: latest.provider, status: latest.status }
       : null,
-    history: order.statusHistory.map(({ status, createdAt }) => ({
-      status,
-      createdAt,
-    })),
+    history: statusTimeline(order.statusHistory),
     cancellable: isCancellable(order.status),
   };
 }
@@ -166,9 +175,6 @@ export function toTracking(
     })),
     carrier: order.carrier,
     trackingNumber: order.trackingNumber,
-    history: order.statusHistory.map(({ status, createdAt }) => ({
-      status,
-      createdAt,
-    })),
+    history: statusTimeline(order.statusHistory),
   };
 }
