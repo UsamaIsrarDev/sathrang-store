@@ -10,6 +10,7 @@ import { appConfig } from './config/app.config';
 import { authConfig } from './config/auth.config';
 import { validate } from './config/env.validation';
 import { mailConfig } from './config/mail.config';
+import { ordersConfig } from './config/orders.config';
 import { paymentsConfig } from './config/payments.config';
 import { storageConfig } from './config/storage.config';
 import { AddressesModule } from './modules/addresses/addresses.module';
@@ -34,7 +35,14 @@ import { PrismaModule } from './prisma/prisma.module';
     ConfigModule.forRoot({
       isGlobal: true,
       cache: true,
-      load: [appConfig, authConfig, mailConfig, paymentsConfig, storageConfig],
+      load: [
+        appConfig,
+        authConfig,
+        mailConfig,
+        ordersConfig,
+        paymentsConfig,
+        storageConfig,
+      ],
       validate,
     }),
     // General limit: 100 requests per minute per IP. Sensitive routes (login,

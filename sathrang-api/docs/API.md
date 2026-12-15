@@ -636,7 +636,7 @@ Response `201`:
 
 The browser passes `clientSecret` to Stripe's SDK (`stripe.confirmPayment`) to take the card. The server saved the Stripe payment id (`providerRef`) on the payment, which is how the webhook finds it. Stripe is asked for the exact `totalCents` of the order, with a key that makes a repeated request safe.
 
-The order becomes `PAID` only when the webhook arrives (see section 8), never because the browser says so. PayPal will add its own field next to `clientSecret`. **Not built yet:** unpaid orders are not cancelled after 30 minutes (the stock of an order that is never paid stays taken until that job exists), and the customer cannot cancel yet. `OrdersService.releaseUnpaid` already does the cancelling, for those two to use.
+The order becomes `PAID` only when the webhook arrives (see section 8), never because the browser says so. PayPal will add its own field next to `clientSecret`. **Unpaid orders expire:** an order that is not paid within `ORDER_EXPIRY_MINUTES` (default 30) is cancelled automatically, with the note `Not paid within 30 minutes`: its Stripe payment is cancelled (so it can no longer be paid), the stock comes back (`RESERVATION_RELEASE`), the coupon use comes back, and the payment is `FAILED`. A sweep checks every minute, so the real wait is up to a minute longer. If Stripe cannot cancel the payment (for example because the customer is paying at that moment), the order is left alone and checked again. **Not built yet:** the customer's own cancel (`POST /orders/:number/cancel`), which will use the same cancelling code (`OrdersService.releaseUnpaid`).
 
 **Order status flow**
 
@@ -647,7 +647,7 @@ PAID | PROCESSING -> CANCELLED (stock returned)
 PAID | PROCESSING | SHIPPED | DELIVERED -> REFUNDED
 ```
 
-Any other transition returns `422 INVALID_STATUS_TRANSITION`. Every change is written to `OrderStatusHistory`. Unpaid orders are cancelled automatically after 30 minutes and their stock is returned (background job).
+Any other transition returns `422 INVALID_STATUS_TRANSITION`. Every change is written to `OrderStatusHistory`. Unpaid orders are cancelled automatically after 30 minutes and their stock is returned (a sweep inside the API).
 
 **PATCH `/admin/orders/:id/status`**
 

@@ -55,8 +55,13 @@ export abstract class PaymentGateway {
   /** Starts a payment. A repeated call for the same `paymentId` is safe. */
   abstract start(payment: NewPayment): Promise<StartedPayment>;
 
-  /** Stops a payment that nobody can complete any more. Never throws. */
-  abstract cancel(ref: string): Promise<void>;
+  /**
+   * Stops a payment that nobody should complete any more, so the customer can
+   * no longer pay it. Never throws. `true` means it can no longer be paid
+   * (cancelled now, or already cancelled); `false` means it could not be
+   * cancelled: the provider is down, or the payment has just gone through.
+   */
+  abstract cancel(ref: string): Promise<boolean>;
 
   /**
    * Checks the signature over the exact bytes that were received, and reads the

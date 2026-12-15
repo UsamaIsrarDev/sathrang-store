@@ -376,6 +376,24 @@ describe('validate (environment variables)', () => {
     });
   });
 
+  describe('ORDER_EXPIRY_MINUTES', () => {
+    it('is 30 by default and can be changed', () => {
+      expect(validate({ ...base }).ORDER_EXPIRY_MINUTES).toBe(30);
+      expect(
+        validate({ ...base, ORDER_EXPIRY_MINUTES: '60' }).ORDER_EXPIRY_MINUTES,
+      ).toBe(60);
+    });
+
+    it('stays between 5 minutes and one day', () => {
+      expect(() => validate({ ...base, ORDER_EXPIRY_MINUTES: '4' })).toThrow(
+        /Invalid environment variables/,
+      );
+      expect(() => validate({ ...base, ORDER_EXPIRY_MINUTES: '1441' })).toThrow(
+        /Invalid environment variables/,
+      );
+    });
+  });
+
   describe('Stripe', () => {
     it('leaves both values out by default', () => {
       const env = validate({ ...base });
