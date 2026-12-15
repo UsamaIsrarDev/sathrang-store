@@ -538,8 +538,9 @@ If requested quantity exceeds stock, the API returns `409 OUT_OF_STOCK` with `de
 | GET | `/admin/orders` | Staff | All orders (`status`, `from`, `to`, `search`) |
 | GET | `/admin/orders/:id` | Staff | Full order with payments and history |
 | PATCH | `/admin/orders/:id/status` | Staff | Change status, optional tracking info |
+| POST | `/admin/orders/:id/refund` | Admin | Refund the whole payment |
 
-> **Status:** `/coupons/validate`, `/checkout/quote`, `POST /checkout`, `GET /orders`, `GET /orders/:number`, `POST /orders/:number/cancel`, `GET /track-order` and the three `/admin/orders` routes are `built`.
+> **Status:** `/coupons/validate`, `/checkout/quote`, `POST /checkout`, `GET /orders`, `GET /orders/:number`, `POST /orders/:number/cancel`, `GET /track-order` and the four `/admin/orders` routes are `built`.
 
 **POST `/checkout/quote`** takes `{ "couponCode": "WELCOME10" }` (optional) and uses the cart of the caller.
 
@@ -713,6 +714,7 @@ Roles `MANAGER` and `ADMIN`. A customer gets `403`, a guest `401`.
 - `payments`: every attempt, oldest first: `id`, `provider`, `status`, `amountCents`, `currency`, `providerRef` (the Stripe payment to look up, for a refund). The raw webhook payload is not included.
 - `history`: `[{ status, note, createdAt }]`, with the staff notes the customer does not see.
 - `allowedStatuses`: what staff can choose next. It is the list of buttons for the admin page.
+- `refundable`: the refund button (see below).
 
 **Order status flow**
 
@@ -751,7 +753,22 @@ PAID | PROCESSING | SHIPPED | DELIVERED -> REFUNDED   (only by the Stripe refund
 | Two people cancel at once | One gets `200`, the other `422`; the stock comes back once |
 | Order not found | `404` |
 
-**Refunds.** Cancelling a paid order does not move money. The detail shows `needsRefund: true` (and so does the list), and the API logs a warning with the Stripe reference. The same flag appears when a payment arrives for an order that had already expired. Refund the whole payment in the Stripe dashboard: the `charge.refunded` webhook then marks the payment `REFUNDED`, the flag goes away, and the order stays `CANCELLED` (its goods never left). An automatic refund is `planned`.
+**POST `/admin/orders/:id/refund`**
+
+Role `ADMIN` only (a manager gets `403`). Gives the customer the **whole** payment back; there are no partial refunds. Optional body `{ "note": "Arrived broken" }` (up to 500 characters; unknown fields are `422`). Response `200` with the order as in the detail. Rate limit: 30 per minute per IP.
+
+Cancelling a paid order does not move money. The detail shows `needsRefund: true` (and so does the list), and the API logs a warning with the Stripe reference. The same flag appears when a payment arrives for an order that had already expired. This route is what clears it.
+
+| Order | Refund |
+| --- | --- |
+| `CANCELLED` (charged) | Allowed. The payment becomes `REFUNDED`; the order stays `CANCELLED` and its history gets no new row (the stock already came back when it was cancelled) |
+| `SHIPPED`, `DELIVERED` | Allowed. The payment becomes `REFUNDED` and the order `REFUNDED`, with the note in the history. The stock does not change: when the goods come back, add a `RETURN` in the inventory |
+| `PAID`, `PROCESSING` | `422 REFUND_NOT_AVAILABLE`: cancel the order first, so the stock comes back, then refund it |
+| Not paid, or already refunded | `422 REFUND_NOT_AVAILABLE` with the reason in `message`; Stripe is not called |
+
+`refundable` in the detail is true exactly when the route would accept the order now.
+
+Stripe is asked first, with a key made from the payment (`refund-<payment id>`), so a double click or a retry makes one refund. Only after Stripe agrees are the payment and the order saved. If Stripe fails the answer is `502 PAYMENT_PROVIDER_ERROR` and nothing changes, so the same call can be tried again. If Stripe says the payment is already refunded, that counts as done and is saved. When Stripe's `charge.refunded` webhook arrives later, it finds everything already saved and changes nothing.
 
 ---
 
