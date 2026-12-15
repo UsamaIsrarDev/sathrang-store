@@ -42,8 +42,12 @@ export class OrdersService {
     await this.setStatus(tx, orderId, 'PAID', 'Payment received');
   }
 
-  async markRefunded(tx: Tx, orderId: string): Promise<void> {
-    await this.setStatus(tx, orderId, 'REFUNDED', 'Payment refunded');
+  async markRefunded(
+    tx: Tx,
+    orderId: string,
+    note = 'Payment refunded',
+  ): Promise<void> {
+    await this.setStatus(tx, orderId, 'REFUNDED', note);
   }
 
   /**

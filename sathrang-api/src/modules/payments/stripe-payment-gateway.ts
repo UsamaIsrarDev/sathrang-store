@@ -101,6 +101,29 @@ export class StripePaymentGateway extends PaymentGateway {
     }
   }
 
+  async refund(ref: string, key: string): Promise<void> {
+    const client = this.requireClient();
+    try {
+      await client.refunds.create(
+        { payment_intent: ref, reason: 'requested_by_customer' },
+        { idempotencyKey: key },
+      );
+    } catch (error) {
+      // Stripe's own answer for a payment that is already fully refunded.
+      if (
+        error instanceof Stripe.errors.StripeError &&
+        error.code === 'charge_already_refunded'
+      ) {
+        return;
+      }
+      this.logger.error(`Could not refund ${ref}: ${describe(error)}`);
+      throw new BadGatewayException({
+        error: 'PAYMENT_PROVIDER_ERROR',
+        message: 'The refund could not be made. Nothing was refunded',
+      });
+    }
+  }
+
   verify(
     rawBody: Buffer | undefined,
     signature: string | undefined,

@@ -15,7 +15,9 @@ import {
   type AdminOrderSummary,
 } from './admin-order-view';
 import type { ListAdminOrdersQueryDto } from './dto/list-admin-orders-query.dto';
+import type { RefundOrderDto } from './dto/refund-order.dto';
 import type { UpdateOrderStatusDto } from './dto/update-order-status.dto';
+import { assertRefundable } from './order-refund-rules';
 import { OrdersService } from './orders.service';
 import { DEFAULT_NOTE, assertShippingDetails } from './order-status-rules';
 
@@ -135,6 +137,31 @@ export class AdminOrdersService {
       trackingNumber: dto.trackingNumber,
       actorId,
     });
+    return this.get(id);
+  }
+
+  /**
+   * Gives the customer their money back, in full. Only for an order that can
+   * be refunded now (see `order-refund-rules`). The money moves at Stripe
+   * first; the order and payment are saved after.
+   */
+  async refund(
+    id: string,
+    dto: RefundOrderDto,
+    actorId: string,
+  ): Promise<AdminOrderDetail> {
+    const order = await this.prisma.order.findUnique({
+      where: { id },
+      select: { status: true, payments: { select: { status: true } } },
+    });
+    if (!order) throw notFound();
+    assertRefundable(order.status, order.payments);
+
+    await this.payments.refundOrder(
+      id,
+      dto.note ?? 'Refunded by staff',
+      actorId,
+    );
     return this.get(id);
   }
 }
