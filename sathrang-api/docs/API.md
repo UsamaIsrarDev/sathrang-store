@@ -539,7 +539,7 @@ If requested quantity exceeds stock, the API returns `409 OUT_OF_STOCK` with `de
 | GET | `/admin/orders/:id` | Staff | Full order with payments and history |
 | PATCH | `/admin/orders/:id/status` | Staff | Change status, optional tracking info |
 
-> **Status:** `/coupons/validate`, `/checkout/quote`, `POST /checkout`, `GET /orders`, `GET /orders/:number` and `POST /orders/:number/cancel` are `built`. `/track-order` and the `/admin/orders` routes are `planned`.
+> **Status:** `/coupons/validate`, `/checkout/quote`, `POST /checkout`, `GET /orders`, `GET /orders/:number`, `POST /orders/:number/cancel` and `GET /track-order` are `built`. The `/admin/orders` routes are `planned`.
 
 **POST `/checkout/quote`** takes `{ "couponCode": "WELCOME10" }` (optional) and uses the cart of the caller.
 
@@ -640,7 +640,7 @@ The order becomes `PAID` only when the webhook arrives (see section 8), never be
 
 ### My orders
 
-For a logged-in customer, about their **own** orders only (a guest gets `401`). Someone else's order, or a number that does not exist, is `404`: the API never confirms that an order exists. Guests who bought without an account will use `/track-order` (planned).
+For a logged-in customer, about their **own** orders only (a guest gets `401`). Someone else's order, or a number that does not exist, is `404`: the API never confirms that an order exists. Guests who bought without an account use `/track-order` (below).
 
 **GET `/orders`**: `page`, `limit` (default 20, at most 100) and `status` (one of the order statuses, otherwise `422`). Newest first. Response `200` with `meta`:
 
@@ -666,6 +666,22 @@ For a logged-in customer, about their **own** orders only (a guest gets `401`). 
 | Paid, processing, shipped, delivered or refunded | `422 INVALID_STATUS_TRANSITION`; nothing changes |
 | The customer is paying at this very moment and Stripe cannot cancel the payment | `409 PAYMENT_IN_PROGRESS`; the order is left as it is. If the payment goes through, it becomes `PAID`; if not, try again |
 | Not the customer's order | `404` |
+
+**GET `/track-order?number=1042&email=anna@example.com`**: public, for a visitor who bought without an account (or is not logged in). Both fields are required; the email is compared without regard to case or surrounding spaces. Rate limit: 10 per minute per IP, because each request is a guess at someone's email.
+
+```json
+{
+  "data": {
+    "number": 1042, "status": "SHIPPED", "currency": "EUR", "totalCents": 2696, "itemCount": 3,
+    "placedAt": "2026-12-15T10:00:00.000Z",
+    "items": [{ "productTitle": "White Sage", "variantTitle": "50 g", "quantity": 2 }],
+    "carrier": "DHL", "trackingNumber": "JD0146000012345",
+    "history": [{ "status": "PENDING_PAYMENT", "createdAt": "2026-12-15T10:00:00.000Z" }]
+  }
+}
+```
+
+It shows where the order is and what is in it, and nothing personal: no email, no address, no SKU, no payment. The response is sent with `Cache-Control: no-store`. A wrong email and a number that does not exist both answer `404 Order not found`, the same body, so the route cannot be used to find out which numbers exist. Missing or invalid fields (including a number that is not a whole number from 1 to 2147483647, or an unknown field) are `422`; too many requests are `429`. The browser of a guest polls this route after the payment to see the order turn `PAID`.
 
 **Order status flow**
 

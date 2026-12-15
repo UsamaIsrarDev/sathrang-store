@@ -130,3 +130,45 @@ export function toDetail(order: OrderRow): OrderDetail {
     cancellable: isCancellable(order.status),
   };
 }
+
+/**
+ * What a visitor gets for an order they found with its number and email:
+ * where it is and what is in it. No address, no email, no payment.
+ */
+export interface TrackedOrder extends OrderSummary {
+  items: { productTitle: string; variantTitle: string; quantity: number }[];
+  carrier: string | null;
+  trackingNumber: string | null;
+  history: { status: OrderStatus; createdAt: Date }[];
+}
+
+export function toTracking(
+  order: Pick<
+    OrderRow,
+    | 'number'
+    | 'status'
+    | 'currency'
+    | 'totalCents'
+    | 'placedAt'
+    | 'carrier'
+    | 'trackingNumber'
+    | 'statusHistory'
+  > & {
+    items: { productTitle: string; variantTitle: string; quantity: number }[];
+  },
+): TrackedOrder {
+  return {
+    ...toSummary(order),
+    items: order.items.map(({ productTitle, variantTitle, quantity }) => ({
+      productTitle,
+      variantTitle,
+      quantity,
+    })),
+    carrier: order.carrier,
+    trackingNumber: order.trackingNumber,
+    history: order.statusHistory.map(({ status, createdAt }) => ({
+      status,
+      createdAt,
+    })),
+  };
+}
