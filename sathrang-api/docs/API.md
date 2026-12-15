@@ -893,7 +893,7 @@ Stock never changes without a `StockMovement` row. Types: `PURCHASE`, `SALE`, `A
 
 | Method | Path | Access | Purpose |
 | --- | --- | --- | --- |
-| GET | `/health` | Public | For uptime monitors. Today (`built`): `200 { "status": "ok", "db": "up", "uptime": 1234 }`. When PostgreSQL does not answer within 2 seconds it returns `503 { "status": "error", "db": "down", "uptime": 1234 }`, so a monitor that only checks the status code raises an alert. `redis` is `planned` and arrives with Redis |
+| GET | `/health` | Public | For uptime monitors, not rate limited, own body (no `{ data }`). `built`: `200 { "status": "ok", "db": "up", "redis": "up", "uptime": 1234 }`. `redis` is `"disabled"` when `REDIS_URL` is not set (development and tests); production always has it. PostgreSQL or Redis that does not answer within 2 seconds is `"down"`. Database down: `503` with `"status": "error"`, so a monitor that only checks the status code raises an alert. Only Redis down: `200` with `"status": "degraded"`, because orders and payments still work and the emails wait. Alert on `"redis": "down"` in the body (decision 78) |
 | GET | `/` | Public | API info: `{ "name": "Sathrang API", "version": "v1", "environment": "development" }` |
 
 ---
