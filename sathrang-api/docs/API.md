@@ -539,7 +539,7 @@ If requested quantity exceeds stock, the API returns `409 OUT_OF_STOCK` with `de
 | GET | `/admin/orders/:id` | Staff | Full order with payments and history |
 | PATCH | `/admin/orders/:id/status` | Staff | Change status, optional tracking info |
 
-> **Status:** `/coupons/validate`, `/checkout/quote` and `POST /checkout` (without the provider call) are `built`. The rest of this section is `planned`.
+> **Status:** `/coupons/validate`, `/checkout/quote`, `POST /checkout`, `GET /orders`, `GET /orders/:number` and `POST /orders/:number/cancel` are `built`. `/track-order` and the `/admin/orders` routes are `planned`.
 
 **POST `/checkout/quote`** takes `{ "couponCode": "WELCOME10" }` (optional) and uses the cart of the caller.
 
@@ -636,7 +636,36 @@ Response `201`:
 
 The browser passes `clientSecret` to Stripe's SDK (`stripe.confirmPayment`) to take the card. The server saved the Stripe payment id (`providerRef`) on the payment, which is how the webhook finds it. Stripe is asked for the exact `totalCents` of the order, with a key that makes a repeated request safe.
 
-The order becomes `PAID` only when the webhook arrives (see section 8), never because the browser says so. PayPal will add its own field next to `clientSecret`. **Unpaid orders expire:** an order that is not paid within `ORDER_EXPIRY_MINUTES` (default 30) is cancelled automatically, with the note `Not paid within 30 minutes`: its Stripe payment is cancelled (so it can no longer be paid), the stock comes back (`RESERVATION_RELEASE`), the coupon use comes back, and the payment is `FAILED`. A sweep checks every minute, so the real wait is up to a minute longer. If Stripe cannot cancel the payment (for example because the customer is paying at that moment), the order is left alone and checked again. **Not built yet:** the customer's own cancel (`POST /orders/:number/cancel`), which will use the same cancelling code (`OrdersService.releaseUnpaid`).
+The order becomes `PAID` only when the webhook arrives (see section 8), never because the browser says so. PayPal will add its own field next to `clientSecret`. **Unpaid orders expire:** an order that is not paid within `ORDER_EXPIRY_MINUTES` (default 30) is cancelled automatically, with the note `Not paid within 30 minutes`: its Stripe payment is cancelled (so it can no longer be paid), the stock comes back (`RESERVATION_RELEASE`), the coupon use comes back, and the payment is `FAILED`. A sweep checks every minute, so the real wait is up to a minute longer. If Stripe cannot cancel the payment (for example because the customer is paying at that moment), the order is left alone and checked again. The customer can also cancel it themselves (see **My orders** below).
+
+### My orders
+
+For a logged-in customer, about their **own** orders only (a guest gets `401`). Someone else's order, or a number that does not exist, is `404`: the API never confirms that an order exists. Guests who bought without an account will use `/track-order` (planned).
+
+**GET `/orders`**: `page`, `limit` (default 20, at most 100) and `status` (one of the order statuses, otherwise `422`). Newest first. Response `200` with `meta`:
+
+```json
+{
+  "data": [
+    { "number": 1042, "status": "PAID", "currency": "EUR", "totalCents": 2696, "itemCount": 3, "placedAt": "2026-12-15T10:00:00.000Z" }
+  ],
+  "meta": { "page": 1, "limit": 20, "total": 1, "totalPages": 1 }
+}
+```
+
+`itemCount` is the number of units, not lines.
+
+**GET `/orders/:number`**: the summary fields plus `email`, `subtotalCents`, `discountCents`, `shippingCents`, `taxCents`, `items` (the copies kept at purchase time), `shippingAddress`, `billingAddress`, `note`, `carrier`, `trackingNumber`, `payment` (`{ provider, status }` of the newest attempt, or `null`), `history` (`[{ status, createdAt }]`, without staff notes) and `cancellable`. It never contains anything that can be used to pay, and no internal ids. A number that is not a whole number is `400`.
+
+**POST `/orders/:number/cancel`**: no body. Only while the order is `PENDING_PAYMENT` (`cancellable: true`). The payment is cancelled at Stripe first, so it can no longer be paid; then the stock and the coupon use come back, the payment is `FAILED` and the history gets `CANCELLED`. Rate limit: 10 per minute per IP.
+
+| Case | Answer |
+| --- | --- |
+| Cancelled | `200` with the order as in the detail |
+| Already cancelled (a second click, or the expiry got there first) | `200`, nothing changes |
+| Paid, processing, shipped, delivered or refunded | `422 INVALID_STATUS_TRANSITION`; nothing changes |
+| The customer is paying at this very moment and Stripe cannot cancel the payment | `409 PAYMENT_IN_PROGRESS`; the order is left as it is. If the payment goes through, it becomes `PAID`; if not, try again |
+| Not the customer's order | `404` |
 
 **Order status flow**
 
