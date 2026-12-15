@@ -17,7 +17,7 @@ Backend docs: [API contract](docs/API.md), [database model](docs/DATABASE.md), [
 | Validation | class-validator and class-transformer, global `ValidationPipe` |
 | Auth | JWT access token (15 min) + rotating refresh token in an httpOnly cookie; passwords hashed with argon2id (`@node-rs/argon2`) |
 | Docs | Swagger at `/api/docs` |
-| Jobs | BullMQ + Redis (emails). Unpaid orders are released by a sweep inside the API |
+| Jobs | BullMQ + Redis (order emails: paid, shipped, corrected tracking). Unpaid orders are released by a sweep inside the API |
 | Payments | Stripe, PayPal (webhooks) |
 | Tests | Jest 30 (unit), Supertest (e2e) |
 | Lint and format | oxlint (type-aware), Prettier |
@@ -177,7 +177,7 @@ Today the API reads and validates `NODE_ENV`, `PORT`, `CLIENT_URL`, `DATABASE_UR
 | `NODE_ENV` | `development`, `test` or `production` |
 | `PORT` | API port (default `4000`) |
 | `DATABASE_URL` | PostgreSQL connection string |
-| `REDIS_URL` | Redis connection string |
+| `REDIS_URL` | Redis connection string (`redis://host:6379`, `rediss://` for TLS), for the email queue. Empty in development: order emails are sent at once, once, with no retry. **Required in production** |
 | `JWT_ACCESS_SECRET` | Access token secret: required, at least 32 characters, no spaces, no default |
 | `JWT_ACCESS_TTL_SECONDS` | Access token lifetime, 60 to 3600 (default `900`) |
 | `REFRESH_TOKEN_TTL_DAYS` | Login session lifetime, 1 to 90 (default `30`). Refresh tokens are random values stored hashed, not JWTs, so they need no secret |
@@ -212,7 +212,7 @@ Generate secrets with: `node -e "console.log(require('crypto').randomBytes(48).t
 | `pnpm format` | Prettier |
 | `pnpm test` | Unit tests |
 | `pnpm test:e2e` | End-to-end tests |
-| `pnpm test:int` | Integration tests on real PostgreSQL (needs the database running; uses a private schema) |
+| `pnpm test:int` | Integration tests on real PostgreSQL and Redis (need both running; PostgreSQL uses a private schema, Redis database 15) |
 | `pnpm prisma migrate dev` | Create and apply a migration locally |
 | `pnpm prisma migrate deploy` | Apply migrations in CI and production |
 | `pnpm prisma db seed` | Load categories, brands, sample products, admin user |
@@ -222,7 +222,7 @@ Generate secrets with: `node -e "console.log(require('crypto').randomBytes(48).t
 
 - Unit tests for services with business rules: pricing, stock, coupons, order transaction.
 - E2E tests (`pnpm test:e2e`) call the real app through HTTP with an **in-memory fake** of the database (`test/helpers/fake-prisma.ts`). They are fast and cover validation, guards, status codes and the response format. They cannot prove that a SQL query is right.
-- Integration tests (`pnpm test:int`, files `test/*.int-spec.ts`) use **real PostgreSQL**. Use them for what a fake cannot show: row locks and concurrent requests, query filters, sorting and pagination, CHECK constraints, foreign keys and cascades. They need the database running (`docker compose up -d postgres`) and nothing else: each test file creates a private schema (`it_<time>_<random>`) in the database that `DATABASE_URL` points to (or `TEST_DATABASE_URL`), applies every migration into it, and drops it afterwards. **Your data in the `public` schema, including the seed, is never read or changed.** Schemas left by a crashed run are removed by the next run after an hour.
+- Integration tests (`pnpm test:int`, files `test/*.int-spec.ts`) use **real PostgreSQL**. Use them for what a fake cannot show: row locks and concurrent requests, query filters, sorting and pagination, CHECK constraints, foreign keys and cascades. They need PostgreSQL and Redis running (`docker compose up -d`; the email queue test uses Redis database 15 and empties it, `REDIS_TEST_URL` points it elsewhere). Each test file creates a private schema (`it_<time>_<random>`) in the database that `DATABASE_URL` points to (or `TEST_DATABASE_URL`), applies every migration into it, and drops it afterwards. **Your data in the `public` schema, including the seed, is never read or changed.** Schemas left by a crashed run are removed by the next run after an hour.
 - Hand-written SQL (`$queryRaw`) in a test database runs in the private schema, because the helper sets the connection's `search_path`. Without that it would silently run against `public`.
 - A feature is not merged without tests for its rules.
 - E2E tests call `configureApp()` (`src/app.setup.ts`), the same prefix, CORS and validation settings as `main.ts`, and load fixed values from `test/setup-env.ts`, so a local `.env` never changes the result.
