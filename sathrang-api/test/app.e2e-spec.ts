@@ -40,6 +40,8 @@ describe('AppController (e2e)', () => {
 
     expect(res.body.status).toBe('ok');
     expect(res.body.db).toBe('up');
+    // The tests set no REDIS_URL, so nothing uses Redis.
+    expect(res.body.redis).toBe('disabled');
     expect(typeof res.body.uptime).toBe('number');
   });
 
