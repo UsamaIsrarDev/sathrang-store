@@ -1,9 +1,13 @@
+import type { UnprocessableEntityException } from '@nestjs/common';
 import type { OrderStatus } from '../../generated/prisma/client';
 import {
   assertShippingDetails,
   assertTransition,
+  canCorrectTracking,
+  correctedTracking,
   nextStatuses,
   returnsStockOnCancel,
+  trackingNote,
   transitionError,
 } from './order-status-rules';
 
@@ -121,5 +125,87 @@ describe('order status rules', () => {
       ).toThrow('Validation failed');
       expect(() => assertShippingDetails('PROCESSING', {})).not.toThrow();
     });
+  });
+});
+
+describe('correcting the tracking details', () => {
+  const stored = { carrier: 'DHL', trackingNumber: 'JD01' };
+
+  it('is possible once the order is shipped, and not before or after', () => {
+    for (const status of ALL) {
+      expect(canCorrectTracking(status)).toBe(
+        status === 'SHIPPED' || status === 'DELIVERED',
+      );
+    }
+  });
+
+  it('changes what was sent and keeps what was left out', () => {
+    expect(
+      correctedTracking('SHIPPED', { trackingNumber: 'JD02' }, stored),
+    ).toEqual({ carrier: 'DHL', trackingNumber: 'JD02' });
+    expect(correctedTracking('DELIVERED', { carrier: 'UPS' }, stored)).toEqual({
+      carrier: 'UPS',
+      trackingNumber: 'JD01',
+    });
+    expect(
+      correctedTracking(
+        'SHIPPED',
+        { carrier: 'UPS', trackingNumber: '1Z9' },
+        stored,
+      ),
+    ).toEqual({ carrier: 'UPS', trackingNumber: '1Z9' });
+  });
+
+  it('explains why an order that is not shipped has nothing to correct', () => {
+    expect(() =>
+      correctedTracking('PROCESSING', { carrier: 'UPS' }, stored),
+    ).toThrow('Tracking is set when the order is shipped');
+    expect(() =>
+      correctedTracking('CANCELLED', { carrier: 'UPS' }, stored),
+    ).toThrow('An order that is CANCELLED has no shipment to correct');
+  });
+
+  it('throws TRACKING_NOT_AVAILABLE as a 422', () => {
+    try {
+      correctedTracking('PAID', { carrier: 'UPS' }, stored);
+      throw new Error('should have thrown');
+    } catch (error) {
+      expect((error as UnprocessableEntityException).getStatus()).toBe(422);
+      expect(
+        (error as UnprocessableEntityException).getResponse(),
+      ).toMatchObject({ error: 'TRACKING_NOT_AVAILABLE' });
+    }
+  });
+
+  it('wants at least one field', () => {
+    expect(() => correctedTracking('SHIPPED', {}, stored)).toThrow(
+      'Validation failed',
+    );
+  });
+
+  it('refuses details that are already the stored ones', () => {
+    expect(() =>
+      correctedTracking('SHIPPED', { trackingNumber: 'JD01' }, stored),
+    ).toThrow('The order already has these tracking details');
+    expect(() =>
+      correctedTracking(
+        'SHIPPED',
+        { carrier: 'DHL', trackingNumber: 'JD01' },
+        stored,
+      ),
+    ).toThrow('already has these');
+  });
+
+  it('writes the old and new details, then the staff note', () => {
+    const to = { carrier: 'DHL', trackingNumber: 'JD02' };
+    expect(trackingNote(stored, to)).toBe(
+      'Tracking changed from DHL JD01 to DHL JD02',
+    );
+    expect(trackingNote(stored, to, 'Typo')).toBe(
+      'Tracking changed from DHL JD01 to DHL JD02. Typo',
+    );
+    expect(trackingNote({ carrier: null, trackingNumber: null }, to)).toBe(
+      'Tracking changed from - - to DHL JD02',
+    );
   });
 });
