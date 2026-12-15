@@ -64,6 +64,14 @@ export abstract class PaymentGateway {
   abstract cancel(ref: string): Promise<boolean>;
 
   /**
+   * Gives the whole payment back to the customer. `key` makes a repeated call
+   * for the same payment safe (a double click, a retry). A payment that is
+   * already refunded counts as done. When the provider cannot do it, the error
+   * is `502` and nothing was refunded.
+   */
+  abstract refund(ref: string, key: string): Promise<void>;
+
+  /**
    * Checks the signature over the exact bytes that were received, and reads the
    * event. An invalid or missing signature is `400`; no signing secret is `503`.
    */

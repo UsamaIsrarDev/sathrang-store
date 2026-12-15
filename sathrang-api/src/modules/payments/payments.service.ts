@@ -87,6 +87,50 @@ export class PaymentsService {
     return released ? 'cancelled' : 'not-waiting';
   }
 
+  /**
+   * Refunds the whole payment of an order, for staff. Stripe is asked first
+   * (and not inside a transaction, like starting a payment); only when it
+   * agrees is the payment saved as refunded, and the order too when it is one
+   * that a refund ends (a cancelled order stays cancelled). If saving fails
+   * after Stripe agreed, the `charge.refunded` webhook finishes the same
+   * change, and asking again is safe: Stripe gets the same key.
+   */
+  async refundOrder(
+    orderId: string,
+    note: string,
+    actorId: string,
+  ): Promise<void> {
+    const captured = await this.prisma.payment.findMany({
+      where: { orderId, status: 'CAPTURED', providerRef: { not: null } },
+      select: { id: true, providerRef: true },
+    });
+    for (const { id, providerRef } of captured) {
+      await this.gateway.refund(providerRef!, `refund-${id}`);
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      const order = await this.orders.lock(tx, orderId);
+      if (!order) return;
+      let orderMarked = false;
+      const payments = await tx.payment.findMany({
+        where: { orderId, status: 'CAPTURED' },
+      });
+      for (const payment of payments) {
+        const outcome = decide({ kind: 'refunded' }, payment, order.status);
+        if (outcome.action !== 'refund') continue;
+        await tx.payment.update({
+          where: { id: payment.id },
+          data: { status: 'REFUNDED' },
+        });
+        if (outcome.orderRefundable && !orderMarked) {
+          await this.orders.markRefunded(tx, orderId, note);
+          orderMarked = true;
+        }
+      }
+      this.logger.log(`Order ${order.number} refunded by staff ${actorId}`);
+    });
+  }
+
   /** Stops a payment that was started but will not be completed. */
   cancel(ref: string): Promise<boolean> {
     return this.gateway.cancel(ref);

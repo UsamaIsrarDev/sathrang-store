@@ -4,6 +4,7 @@ import type {
   PaymentStatus,
 } from '../../generated/prisma/client';
 import type { AddressSnapshot } from '../checkout/order-rules';
+import { refundProblem } from './order-refund-rules';
 import { nextStatuses } from './order-status-rules';
 
 /** The row of the staff order list. */
@@ -57,6 +58,8 @@ export interface AdminOrderDetail extends Omit<AdminOrderSummary, 'itemCount'> {
   history: { status: OrderStatus; note: string | null; createdAt: Date }[];
   /** What staff can do next. */
   allowedStatuses: readonly OrderStatus[];
+  /** The refund button: money was received and it can be given back now. */
+  refundable: boolean;
   updatedAt: Date;
 }
 
@@ -193,6 +196,7 @@ export function toAdminDetail(order: AdminOrderRow): AdminOrderDetail {
       createdAt,
     })),
     allowedStatuses: nextStatuses(order.status),
+    refundable: refundProblem(order.status, order.payments) === null,
     updatedAt: order.updatedAt,
   };
 }

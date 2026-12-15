@@ -135,6 +135,52 @@ describe('StripePaymentGateway', () => {
     });
   });
 
+  describe('refund', () => {
+    it('refunds the whole payment with a retry-safe key', async () => {
+      const { stripe, gateway } = setup();
+      const create = jest
+        .spyOn(stripe.refunds, 'create')
+        .mockResolvedValue({ id: 're_1' } as never);
+      await expect(
+        gateway.refund('pi_1', 'refund-p1'),
+      ).resolves.toBeUndefined();
+      expect(create).toHaveBeenCalledWith(
+        { payment_intent: 'pi_1', reason: 'requested_by_customer' },
+        { idempotencyKey: 'refund-p1' },
+      );
+    });
+
+    it('counts a payment that is already refunded as done', async () => {
+      const { stripe, gateway } = setup();
+      jest.spyOn(stripe.refunds, 'create').mockRejectedValue(
+        new Stripe.errors.StripeInvalidRequestError({
+          type: 'invalid_request_error',
+          code: 'charge_already_refunded',
+          message: 'Charge has already been refunded.',
+        }),
+      );
+      await expect(gateway.refund('pi_1', 'k')).resolves.toBeUndefined();
+    });
+
+    it('answers 502 without Stripe details when Stripe fails', async () => {
+      const { stripe, gateway } = setup();
+      jest
+        .spyOn(stripe.refunds, 'create')
+        .mockRejectedValue(new Error('sk_test_secret leaked in a message'));
+      const error = await gateway.refund('pi_1', 'k').catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(BadGatewayException);
+      expect(
+        JSON.stringify((error as BadGatewayException).getResponse()),
+      ).not.toContain('sk_test');
+    });
+
+    it('answers 503 without an API key', async () => {
+      await expect(
+        new StripePaymentGateway({}).refund('pi_1', 'k'),
+      ).rejects.toBeInstanceOf(ServiceUnavailableException);
+    });
+  });
+
   describe('verify', () => {
     const body = (type = 'payment_intent.succeeded') =>
       JSON.stringify({

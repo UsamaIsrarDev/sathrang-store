@@ -38,6 +38,30 @@ export function createFakeStripe(
     });
     return Promise.resolve(intent);
   }) as never);
+  // `refundFails`: `true` is a Stripe outage, `'already'` is Stripe saying the
+  // payment is already fully refunded.
+  const refunded: { ref: string; key: string | undefined }[] = [];
+  let refundFails: boolean | 'already' = false;
+  jest.spyOn(stripe.refunds, 'create').mockImplementation(((
+    params: Stripe.RefundCreateParams,
+    requestOptions?: Stripe.RequestOptions,
+  ) => {
+    if (refundFails === 'already') {
+      return Promise.reject(
+        new Stripe.errors.StripeInvalidRequestError({
+          type: 'invalid_request_error',
+          code: 'charge_already_refunded',
+          message: 'Charge has already been refunded.',
+        }),
+      );
+    }
+    if (refundFails) return Promise.reject(new Error('Stripe is down'));
+    refunded.push({
+      ref: params.payment_intent as string,
+      key: requestOptions?.idempotencyKey,
+    });
+    return Promise.resolve({ id: `re_test_${refunded.length}` });
+  }) as never);
   // `cancelFails` is the intent status Stripe reports when it refuses to cancel
   // (`succeeded`: the customer just paid). `null` means cancelling works.
   let cancelFails: string | null = null;
@@ -78,7 +102,11 @@ export function createFakeStripe(
     created,
     cancelled,
     idempotencyKeys,
+    refunded,
     sign,
+    set refundFails(value: boolean | 'already') {
+      refundFails = value;
+    },
     /** Makes cancelling refuse, as Stripe does for a payment that just went through. */
     set cancelFails(status: string | null) {
       cancelFails = status;
