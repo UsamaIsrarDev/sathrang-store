@@ -745,7 +745,7 @@ PAID | PROCESSING | SHIPPED | DELIVERED -> REFUNDED   (only by the Stripe refund
 
 | Case | Answer |
 | --- | --- |
-| A step on the flow | `200`; the customer sees the new status in `/orders` and `/track-order` |
+| A step on the flow | `200`; the customer sees the new status in `/orders` and `/track-order`. Changing to `SHIPPED` also emails the carrier and tracking number to the customer |
 | Ship without carrier or tracking number | `422 VALIDATION_ERROR` on `carrier` or `trackingNumber`; the order is unchanged |
 | A step that is not on the flow, the same status again, or `PAID` / `REFUNDED` | `422 INVALID_STATUS_TRANSITION` |
 | Cancel a `PENDING_PAYMENT` order | The payment is cancelled at Stripe first; then the stock and coupon use come back (`RESERVATION_RELEASE`) and the payment is `FAILED` |
@@ -766,7 +766,7 @@ The history gets one more row, with the order's own status (`SHIPPED` or `DELIVE
 
 | Case | Answer |
 | --- | --- |
-| `SHIPPED` or `DELIVERED` | `200` |
+| `SHIPPED` or `DELIVERED` | `200`, and the customer gets an email with the new details |
 | `PENDING_PAYMENT`, `PAID`, `PROCESSING`, `CANCELLED`, `REFUNDED` | `422 TRACKING_NOT_AVAILABLE` with the reason in `message` (before shipping, tracking is sent with the `SHIPPED` change) |
 | Neither `carrier` nor `trackingNumber` sent | `422 VALIDATION_ERROR` on `trackingNumber` |
 | The same details that are stored | `422 TRACKING_UNCHANGED`; nothing is written |
@@ -804,7 +804,7 @@ Called by payment providers, not by the client.
 
 | Event | What happens |
 | --- | --- |
-| `payment_intent.succeeded` | Payment `CAPTURED`, order `PAID`, a status history row. The amount and currency must equal the payment's; if not, nothing changes and an error is logged |
+| `payment_intent.succeeded` | Payment `CAPTURED`, order `PAID`, a status history row, and the confirmation email to the customer (once, however often the event is repeated). The amount and currency must equal the payment's; if not, nothing changes and an error is logged |
 | `payment_intent.payment_failed` | Payment `FAILED`. The order **keeps waiting** (`PENDING_PAYMENT`), because the customer can try another card on the same payment. A later success is accepted |
 | `charge.refunded` | Only when the **whole** charge is refunded: payment `REFUNDED` and, for a paid, processing, shipped or delivered order, order `REFUNDED`. A partial refund changes nothing. Stock is not returned automatically; staff record a `RETURN` |
 

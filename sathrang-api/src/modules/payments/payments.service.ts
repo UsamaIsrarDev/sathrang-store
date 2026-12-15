@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import type { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { MailQueueService } from '../mail/mail-queue.service';
 import { OrdersService } from '../orders/orders.service';
 import {
   PaymentGateway,
@@ -22,6 +23,7 @@ export class PaymentsService {
     private readonly prisma: PrismaService,
     private readonly gateway: PaymentGateway,
     private readonly orders: OrdersService,
+    private readonly mailQueue: MailQueueService,
   ) {}
 
   /**
@@ -174,6 +176,11 @@ export class PaymentsService {
       return;
     }
 
+    // Set inside the transaction, used after it: the email is asked for only
+    // once the payment is saved, so it never describes a change that was
+    // rolled back.
+    let paidOrderId: string | null = null;
+
     await this.prisma.$transaction(async (tx) => {
       // The order lock makes two deliveries of one event, or a payment and a
       // cancellation, take turns. The state is read after it, not before.
@@ -195,6 +202,7 @@ export class PaymentsService {
             data: { ...data, status: 'CAPTURED' },
           });
           await this.orders.markPaid(tx, order.id);
+          paidOrderId = order.id;
           this.logger.log(`Order ${order.number} paid`);
           break;
         case 'capture-cancelled':
@@ -242,5 +250,12 @@ export class PaymentsService {
           break;
       }
     });
+
+    if (paidOrderId) {
+      await this.mailQueue.enqueue({
+        type: 'order-paid',
+        orderId: paidOrderId,
+      });
+    }
   }
 }

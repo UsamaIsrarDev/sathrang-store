@@ -11,6 +11,7 @@ const mail = {
   MAIL_FROM: 'Sathrang <no-reply@example.com>',
 };
 const storage = { S3_BUCKET: 'sathrang-media' };
+const queue = { REDIS_URL: 'redis://localhost:6379' };
 const stripe = {
   STRIPE_SECRET_KEY: 'sk_live_abcdefgh12345678',
   STRIPE_WEBHOOK_SECRET: 'whsec_abcdefgh12345678',
@@ -69,6 +70,7 @@ describe('validate (environment variables)', () => {
       ...mail,
       ...storage,
       ...stripe,
+      ...queue,
       NODE_ENV: 'production',
       CLIENT_URL: 'https://shop.example.com',
     });
@@ -173,6 +175,7 @@ describe('validate (environment variables)', () => {
         ...mail,
         ...storage,
         ...stripe,
+        ...queue,
         NODE_ENV: 'production',
         CLIENT_URL: 'https://shop.example.com',
         COOKIE_SAME_SITE: 'none',
@@ -237,7 +240,13 @@ describe('validate (environment variables)', () => {
         validate({ ...production, MAIL_HOST: 'smtp.example.com' }),
       ).toThrow(/MAIL_FROM must be set in production/);
       expect(
-        validate({ ...production, ...mail, ...storage, ...stripe }).MAIL_HOST,
+        validate({
+          ...production,
+          ...mail,
+          ...storage,
+          ...stripe,
+          ...queue,
+        }).MAIL_HOST,
       ).toBe('smtp.example.com');
     });
 
@@ -311,6 +320,7 @@ describe('validate (environment variables)', () => {
         ...base,
         ...mail,
         ...stripe,
+        ...queue,
         NODE_ENV: 'production',
         CLIENT_URL: 'https://shop.example.com',
       };
@@ -442,6 +452,7 @@ describe('validate (environment variables)', () => {
         ...base,
         ...mail,
         ...storage,
+        ...queue,
         NODE_ENV: 'production',
         CLIENT_URL: 'https://shop.example.com',
       };
@@ -485,6 +496,45 @@ describe('validate (environment variables)', () => {
       }
       expect(message).toContain('is a live key');
       expect(message).not.toContain('super-secret-value');
+    });
+  });
+  describe('redis settings', () => {
+    const production = {
+      ...base,
+      ...mail,
+      ...storage,
+      ...stripe,
+      NODE_ENV: 'production',
+      CLIENT_URL: 'https://shop.example.com',
+    };
+
+    it('lets development run without Redis', () => {
+      expect(validate({ ...base }).REDIS_URL).toBeUndefined();
+    });
+
+    it('treats an empty REDIS_URL as not set', () => {
+      expect(validate({ ...base, REDIS_URL: '' }).REDIS_URL).toBeUndefined();
+    });
+
+    it('requires Redis in production', () => {
+      expect(() => validate(production)).toThrow(
+        /REDIS_URL must be set in production/,
+      );
+      expect(validate({ ...production, ...queue }).REDIS_URL).toBe(
+        'redis://localhost:6379',
+      );
+    });
+
+    it('accepts a TLS address and rejects anything else', () => {
+      expect(
+        validate({
+          ...base,
+          REDIS_URL: 'rediss://:secret@cache.example.com:6380',
+        }).REDIS_URL,
+      ).toContain('rediss://');
+      expect(() =>
+        validate({ ...base, REDIS_URL: 'http://localhost:6379' }),
+      ).toThrow(/REDIS_URL must be a Redis connection string/);
     });
   });
 });
