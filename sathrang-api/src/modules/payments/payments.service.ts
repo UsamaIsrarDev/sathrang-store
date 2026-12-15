@@ -59,7 +59,7 @@ export class PaymentsService {
   }
 
   /** Stops a payment that was started but will not be completed. */
-  cancel(ref: string): Promise<void> {
+  cancel(ref: string): Promise<boolean> {
     return this.gateway.cancel(ref);
   }
 

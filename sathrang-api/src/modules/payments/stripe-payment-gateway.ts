@@ -82,14 +82,22 @@ export class StripePaymentGateway extends PaymentGateway {
     }
   }
 
-  async cancel(ref: string): Promise<void> {
-    if (!this.client) return;
+  async cancel(ref: string): Promise<boolean> {
+    if (!this.client) return false;
     try {
       await this.client.paymentIntents.cancel(ref);
+      return true;
     } catch (error) {
-      // Best effort: the order is already handled, and an unused intent costs
-      // nothing. It is logged so staff can find it.
+      // Stripe refuses to cancel a payment that is already cancelled or that
+      // has just succeeded. Only the first is a success for us.
+      try {
+        const intent = await this.client.paymentIntents.retrieve(ref);
+        if (intent.status === 'canceled') return true;
+      } catch {
+        // Handled below: the state is unknown, so it counts as not cancelled.
+      }
       this.logger.warn(`Could not cancel ${ref}: ${describe(error)}`);
+      return false;
     }
   }
 

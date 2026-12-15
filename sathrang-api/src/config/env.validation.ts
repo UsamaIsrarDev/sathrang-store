@@ -152,6 +152,14 @@ export class EnvironmentVariables {
   @IsUrl({ require_tld: false, require_protocol: true })
   S3_PUBLIC_URL?: string;
 
+  // How long an order may wait for its payment before it is cancelled and its
+  // stock is returned. Long enough for a slow bank page, short enough that a
+  // abandoned checkout does not hold stock for a day.
+  @IsInt()
+  @Min(5)
+  @Max(1440)
+  ORDER_EXPIRY_MINUTES: number = 30;
+
   // Stripe, from the dashboard (Developers > API keys). Without them the API
   // still runs, but placing an order answers 503, because an order that
   // cannot be paid must not take stock. Both are required in production.
