@@ -38,12 +38,23 @@ export function createFakeStripe(
     });
     return Promise.resolve(intent);
   }) as never);
+  // `cancelFails` is the intent status Stripe reports when it refuses to cancel
+  // (`succeeded`: the customer just paid). `null` means cancelling works.
+  let cancelFails: string | null = null;
   jest.spyOn(stripe.paymentIntents, 'cancel').mockImplementation(((
     id: string,
   ) => {
+    if (cancelFails) return Promise.reject(new Error('Cannot cancel'));
     cancelled.push(id);
     return Promise.resolve({ id });
   }) as never);
+  jest.spyOn(stripe.paymentIntents, 'retrieve').mockImplementation(((
+    id: string,
+  ) =>
+    Promise.resolve({
+      id,
+      status: cancelFails ?? 'requires_payment_method',
+    })) as never);
 
   const gateway = new StripePaymentGateway(
     {
@@ -68,6 +79,10 @@ export function createFakeStripe(
     cancelled,
     idempotencyKeys,
     sign,
+    /** Makes cancelling refuse, as Stripe does for a payment that just went through. */
+    set cancelFails(status: string | null) {
+      cancelFails = status;
+    },
     /** Makes the next payments fail like a Stripe outage. */
     set failing(value: boolean) {
       failing = value;

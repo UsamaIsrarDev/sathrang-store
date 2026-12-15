@@ -97,14 +97,41 @@ describe('StripePaymentGateway', () => {
     it('cancels the payment', async () => {
       const { gateway, cancel } = setup();
       cancel.mockResolvedValue({} as never);
-      await gateway.cancel('pi_1');
+      await expect(gateway.cancel('pi_1')).resolves.toBe(true);
       expect(cancel).toHaveBeenCalledWith('pi_1');
     });
 
-    it('never throws', async () => {
-      const { gateway, cancel } = setup();
+    it('counts a payment that was already cancelled as cancelled', async () => {
+      const { stripe, gateway, cancel } = setup();
+      cancel.mockRejectedValue(new Error('already cancelled'));
+      jest
+        .spyOn(stripe.paymentIntents, 'retrieve')
+        .mockResolvedValue({ status: 'canceled' } as never);
+      await expect(gateway.cancel('pi_1')).resolves.toBe(true);
+    });
+
+    it('says no when the payment has just gone through', async () => {
+      const { stripe, gateway, cancel } = setup();
+      cancel.mockRejectedValue(new Error('already succeeded'));
+      jest
+        .spyOn(stripe.paymentIntents, 'retrieve')
+        .mockResolvedValue({ status: 'succeeded' } as never);
+      await expect(gateway.cancel('pi_1')).resolves.toBe(false);
+    });
+
+    it('never throws, and says no when Stripe cannot be reached', async () => {
+      const { stripe, gateway, cancel } = setup();
       cancel.mockRejectedValue(new Error('network'));
-      await expect(gateway.cancel('pi_1')).resolves.toBeUndefined();
+      jest
+        .spyOn(stripe.paymentIntents, 'retrieve')
+        .mockRejectedValue(new Error('network'));
+      await expect(gateway.cancel('pi_1')).resolves.toBe(false);
+    });
+
+    it('says no without an API key', async () => {
+      await expect(new StripePaymentGateway({}).cancel('pi_1')).resolves.toBe(
+        false,
+      );
     });
   });
 
