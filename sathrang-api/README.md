@@ -157,7 +157,7 @@ Base path: `/api/v1`. Access levels: **Public**, **Customer** (logged in), **Sta
 | Wishlist | `GET /wishlist`, `PUT/DELETE /wishlist/:productId` | Customer |
 | Checkout | `POST /checkout/quote`, `POST /coupons/validate`, `POST /checkout` (planned) | Public (token) / Customer |
 | Webhooks | `POST /webhooks/stripe`, `POST /webhooks/paypal` | Provider signature |
-| Orders | `GET /orders`, `/orders/:number`; `GET /admin/orders`, `PATCH /admin/orders/:id/status`, `POST /admin/orders/:id/refund` | Customer; Staff; Admin (refund) |
+| Orders | `GET /orders`, `/orders/:number`; `GET /admin/orders`, `PATCH /admin/orders/:id/status`, `PATCH /admin/orders/:id/tracking`, `POST /admin/orders/:id/refund` | Customer; Staff; Admin (refund) |
 | Reviews | `GET /products/:id/reviews`, `POST /reviews`, `PATCH /admin/reviews/:id` | Public; Customer; Staff |
 | Inventory | `GET /admin/inventory`, `POST /admin/inventory/adjust` | Staff |
 | Content | `GET /banners`, `/blog`; `POST /newsletter`, `/contact` | Public |

@@ -5,7 +5,9 @@ import {
   DEFAULT_NOTE,
   assertShippingDetails,
   assertTransition,
+  correctedTracking,
   returnsStockOnCancel,
+  trackingNote,
 } from './order-status-rules';
 
 type Tx = Prisma.TransactionClient;
@@ -170,6 +172,41 @@ export class OrdersService {
           orderId,
           status: change.to,
           note: change.note ?? DEFAULT_NOTE[change.to] ?? null,
+          actorId: change.actorId,
+        },
+      });
+    });
+  }
+
+  /**
+   * Staff fix the carrier or tracking number of an order that is shipped. The
+   * status stays as it is. The history gets a row with that same status, the
+   * old and the new details, and who changed them. The order is locked first,
+   * so the details are compared with what is stored now.
+   */
+  async correctTracking(
+    orderId: string,
+    change: {
+      carrier?: string;
+      trackingNumber?: string;
+      note?: string;
+      actorId: string;
+    },
+  ): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const order = await this.lock(tx, orderId);
+      if (!order) throw new NotFoundException('Order not found');
+      const stored = await tx.order.findUniqueOrThrow({
+        where: { id: orderId },
+        select: { carrier: true, trackingNumber: true },
+      });
+      const next = correctedTracking(order.status, change, stored);
+      await tx.order.update({ where: { id: orderId }, data: next });
+      await tx.orderStatusHistory.create({
+        data: {
+          orderId,
+          status: order.status,
+          note: trackingNote(stored, next, change.note),
           actorId: change.actorId,
         },
       });
