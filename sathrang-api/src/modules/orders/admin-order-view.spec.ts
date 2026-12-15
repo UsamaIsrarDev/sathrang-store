@@ -118,6 +118,21 @@ describe('admin order view', () => {
     expect(detail.items[1]!.variantId).toBeNull();
   });
 
+  it('shows the refund button only when a refund can be made now', () => {
+    // PAID with a captured payment: cancel first.
+    expect(toAdminDetail(row()).refundable).toBe(false);
+    expect(toAdminDetail(row({ status: 'CANCELLED' })).refundable).toBe(true);
+    expect(toAdminDetail(row({ status: 'DELIVERED' })).refundable).toBe(true);
+    expect(
+      toAdminDetail(
+        row({
+          status: 'CANCELLED',
+          payments: [{ ...row().payments[0]!, status: 'REFUNDED' }],
+        }),
+      ).refundable,
+    ).toBe(false);
+  });
+
   it('lists payments oldest first, with the provider reference', () => {
     const { payments } = toAdminDetail(row());
     expect(payments.map((p) => p.providerRef)).toEqual(['pi_1', 'pi_2']);
