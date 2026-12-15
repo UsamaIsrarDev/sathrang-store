@@ -8,7 +8,6 @@ import { ConfigService } from '@nestjs/config';
 import type { AppConfig } from '../../config/app.config';
 import type { OrdersConfig } from '../../config/orders.config';
 import { PrismaService } from '../../prisma/prisma.service';
-import { OrdersService } from '../orders/orders.service';
 import { PaymentsService } from './payments.service';
 
 const SWEEP_EVERY_MS = 60_000;
@@ -35,7 +34,6 @@ export class OrderExpiryService
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly orders: OrdersService,
     private readonly payments: PaymentsService,
     private readonly config: ConfigService,
   ) {}
@@ -87,19 +85,7 @@ export class OrderExpiryService
         },
         orderBy: { placedAt: 'asc' },
         take: BATCH_SIZE,
-        select: {
-          id: true,
-          number: true,
-          // A failed attempt can still be retried by the customer, so its
-          // payment must be cancelled too.
-          payments: {
-            where: {
-              status: { in: ['PENDING', 'FAILED'] },
-              providerRef: { not: null },
-            },
-            select: { providerRef: true },
-          },
-        },
+        select: { id: true, number: true },
       });
       if (due.length === 0) break;
 
@@ -119,28 +105,21 @@ export class OrderExpiryService
   }
 
   private async expire(
-    order: {
-      id: string;
-      number: number;
-      payments: { providerRef: string | null }[];
-    },
+    order: { id: string; number: number },
     minutes: number,
   ): Promise<boolean> {
-    // Stop the payment first. If the customer is paying at this very moment,
-    // Stripe refuses to cancel it: the order is left alone and the webhook
-    // will mark it paid, instead of cancelling an order that is being paid.
-    for (const { providerRef } of order.payments) {
-      if (providerRef && !(await this.payments.cancel(providerRef))) {
-        this.logger.warn(
-          `Order ${order.number} not expired: its payment could not be cancelled`,
-        );
-        return false;
-      }
-    }
-    const released = await this.orders.releaseUnpaid(
+    // The payment is stopped first. If the customer is paying at this very
+    // moment, Stripe refuses: the order is left alone and the webhook will mark
+    // it paid, instead of cancelling an order that is being paid.
+    const result = await this.payments.cancelUnpaidOrder(
       order.id,
       `Not paid within ${minutes} minutes`,
     );
-    return released !== null;
+    if (result === 'payment-active') {
+      this.logger.warn(
+        `Order ${order.number} not expired: its payment could not be cancelled`,
+      );
+    }
+    return result === 'cancelled';
   }
 }

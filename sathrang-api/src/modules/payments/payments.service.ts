@@ -58,6 +58,35 @@ export class PaymentsService {
     return { clientSecret };
   }
 
+  /**
+   * Cancels an order that is waiting for payment, for whoever gave it up (the
+   * customer, or the expiry sweep). The payment is stopped at the provider
+   * first, so it can no longer be paid. If that fails because the customer is
+   * paying at this very moment, the order is left alone: `payment-active`.
+   * `not-waiting` means the order was already paid, cancelled or shipped.
+   */
+  async cancelUnpaidOrder(
+    orderId: string,
+    note: string,
+  ): Promise<'cancelled' | 'not-waiting' | 'payment-active'> {
+    // A failed attempt can still be retried by the customer, so it counts too.
+    const payments = await this.prisma.payment.findMany({
+      where: {
+        orderId,
+        status: { in: ['PENDING', 'FAILED'] },
+        providerRef: { not: null },
+      },
+      select: { providerRef: true },
+    });
+    for (const { providerRef } of payments) {
+      if (providerRef && !(await this.gateway.cancel(providerRef))) {
+        return 'payment-active';
+      }
+    }
+    const released = await this.orders.releaseUnpaid(orderId, note);
+    return released ? 'cancelled' : 'not-waiting';
+  }
+
   /** Stops a payment that was started but will not be completed. */
   cancel(ref: string): Promise<boolean> {
     return this.gateway.cancel(ref);
