@@ -80,6 +80,7 @@ const row = (over: Partial<AdminOrderRow> = {}): AdminOrderRow => ({
     {
       status: 'PAID',
       note: 'Payment received',
+      actor: null,
       createdAt: new Date('2026-12-15T10:02:00Z'),
     },
   ],
@@ -113,9 +114,44 @@ describe('admin order view', () => {
     expect(detail.history[0]).toEqual({
       status: 'PAID',
       note: 'Payment received',
+      actor: null,
       createdAt: new Date('2026-12-15T10:02:00Z'),
     });
     expect(detail.items[1]!.variantId).toBeNull();
+  });
+
+  it('names who made a change, and leaves it empty for the system', () => {
+    const detail = toAdminDetail(
+      row({
+        statusHistory: [
+          {
+            status: 'PAID',
+            note: 'Payment received',
+            actor: null,
+            createdAt: new Date('2026-12-15T10:02:00Z'),
+          },
+          {
+            status: 'CANCELLED',
+            note: 'Out of stock',
+            actor: {
+              id: '00000000-0000-4000-8000-0000000000cc',
+              email: 'sara@shop.example',
+              firstName: 'Sara',
+              lastName: 'Khan',
+            },
+            createdAt: new Date('2026-12-15T11:00:00Z'),
+          },
+        ],
+      }),
+    );
+    expect(detail.history.map((h) => h.actor)).toEqual([
+      null,
+      {
+        id: '00000000-0000-4000-8000-0000000000cc',
+        email: 'sara@shop.example',
+        name: 'Sara Khan',
+      },
+    ]);
   });
 
   it('shows the refund button only when a refund can be made now', () => {
