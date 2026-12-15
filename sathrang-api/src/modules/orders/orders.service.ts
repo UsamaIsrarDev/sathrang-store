@@ -1,6 +1,12 @@
-import { Injectable, Logger } from '@nestjs/common';
-import type { Prisma } from '../../generated/prisma/client';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import type { OrderStatus, Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import {
+  DEFAULT_NOTE,
+  assertShippingDetails,
+  assertTransition,
+  returnsStockOnCancel,
+} from './order-status-rules';
 
 type Tx = Prisma.TransactionClient;
 
@@ -58,45 +64,12 @@ export class OrdersService {
       const order = await this.lock(tx, orderId);
       if (order?.status !== 'PENDING_PAYMENT') return null;
 
-      const items = await tx.orderItem.findMany({
-        where: { orderId, variantId: { not: null } },
-        select: { variantId: true, quantity: true },
-        // A fixed order, like checkout, so two releases never wait for each
-        // other's rows.
-        orderBy: { variantId: 'asc' },
-      });
-      const returned: { variantId: string; quantity: number }[] = [];
-      for (const item of items) {
-        // `variantId` is null only if the variant was deleted: nothing to give
-        // back to. The filter above already leaves those out.
-        const variantId = item.variantId!;
-        await tx.$executeRaw`
-          UPDATE "ProductVariant"
-          SET "stock" = "stock" + ${item.quantity}, "updatedAt" = now()
-          WHERE "id" = ${variantId}::uuid`;
-        returned.push({ variantId, quantity: item.quantity });
-      }
-      await tx.stockMovement.createMany({
-        data: returned.map(({ variantId, quantity }) => ({
-          variantId,
-          type: 'RESERVATION_RELEASE' as const,
-          quantity,
-          note: `Order ${order.number} cancelled`,
-          orderId,
-        })),
-      });
-
-      const placed = await tx.order.findUniqueOrThrow({
-        where: { id: orderId },
-        select: { couponId: true },
-      });
-      if (placed.couponId) {
-        // Never below zero, whatever happened to the counter meanwhile.
-        await tx.$executeRaw`
-          UPDATE "Coupon"
-          SET "usedCount" = GREATEST("usedCount" - 1, 0), "updatedAt" = now()
-          WHERE "id" = ${placed.couponId}::uuid`;
-      }
+      const returned = await this.giveBackStock(
+        tx,
+        order,
+        'RESERVATION_RELEASE',
+      );
+      await this.giveBackCoupon(tx, orderId);
 
       await tx.payment.updateMany({
         where: { orderId, status: 'PENDING' },
@@ -106,6 +79,128 @@ export class OrdersService {
       this.logger.log(`Order ${order.number} cancelled: ${note}`);
       return returned;
     });
+  }
+
+  /**
+   * Staff moves an order along its flow (see `order-status-rules`). The order
+   * is locked first and the rules are checked against what is stored now, so
+   * two staff members, or staff and a webhook, never act on an old status.
+   * Cancelling a paid order puts its stock and coupon use back (a `RETURN`
+   * movement with the staff member's id); the money is refunded in Stripe.
+   * An order that waits for payment is cancelled with `cancelUnpaidOrder`
+   * instead, because the payment has to be stopped first.
+   */
+  async advance(
+    orderId: string,
+    change: {
+      to: OrderStatus;
+      note?: string;
+      carrier?: string;
+      trackingNumber?: string;
+      actorId: string;
+    },
+  ): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const order = await this.lock(tx, orderId);
+      if (!order) throw new NotFoundException('Order not found');
+      assertTransition(order.status, change.to);
+      if (order.status === 'PENDING_PAYMENT') {
+        throw new Error('A waiting order is cancelled with cancelUnpaidOrder');
+      }
+
+      const stored = await tx.order.findUniqueOrThrow({
+        where: { id: orderId },
+        select: { carrier: true, trackingNumber: true },
+      });
+      assertShippingDetails(change.to, change, stored);
+
+      if (change.to === 'CANCELLED' && returnsStockOnCancel(order.status)) {
+        await this.giveBackStock(tx, order, 'RETURN', change.actorId);
+        await this.giveBackCoupon(tx, orderId);
+        const captured = await tx.payment.findMany({
+          where: { orderId, status: 'CAPTURED' },
+          select: { providerRef: true },
+        });
+        if (captured.length > 0) {
+          this.logger.warn(
+            `Order ${order.number} was cancelled after payment: refund it in Stripe (${captured
+              .map((payment) => payment.providerRef)
+              .join(', ')})`,
+          );
+        }
+      }
+
+      await tx.order.update({
+        where: { id: orderId },
+        data: {
+          status: change.to,
+          ...(change.to === 'SHIPPED' && {
+            carrier: change.carrier ?? stored.carrier,
+            trackingNumber: change.trackingNumber ?? stored.trackingNumber,
+          }),
+        },
+      });
+      await tx.orderStatusHistory.create({
+        data: {
+          orderId,
+          status: change.to,
+          note: change.note ?? DEFAULT_NOTE[change.to] ?? null,
+        },
+      });
+    });
+  }
+
+  /** Adds the order's items back to their variants, with a movement each. */
+  private async giveBackStock(
+    tx: Tx,
+    order: LockedOrder,
+    type: 'RESERVATION_RELEASE' | 'RETURN',
+    actorId?: string,
+  ): Promise<{ variantId: string; quantity: number }[]> {
+    const items = await tx.orderItem.findMany({
+      where: { orderId: order.id, variantId: { not: null } },
+      select: { variantId: true, quantity: true },
+      // A fixed order, like checkout, so two releases never wait for each
+      // other's rows.
+      orderBy: { variantId: 'asc' },
+    });
+    const returned: { variantId: string; quantity: number }[] = [];
+    for (const item of items) {
+      // `variantId` is null only if the variant was deleted: nothing to give
+      // back to. The filter above already leaves those out.
+      const variantId = item.variantId!;
+      await tx.$executeRaw`
+        UPDATE "ProductVariant"
+        SET "stock" = "stock" + ${item.quantity}, "updatedAt" = now()
+        WHERE "id" = ${variantId}::uuid`;
+      returned.push({ variantId, quantity: item.quantity });
+    }
+    await tx.stockMovement.createMany({
+      data: returned.map(({ variantId, quantity }) => ({
+        variantId,
+        type,
+        quantity,
+        note: `Order ${order.number} cancelled`,
+        orderId: order.id,
+        ...(actorId && { userId: actorId }),
+      })),
+    });
+    return returned;
+  }
+
+  /** A cancelled order no longer uses its coupon. */
+  private async giveBackCoupon(tx: Tx, orderId: string): Promise<void> {
+    const placed = await tx.order.findUniqueOrThrow({
+      where: { id: orderId },
+      select: { couponId: true },
+    });
+    if (placed.couponId) {
+      // Never below zero, whatever happened to the counter meanwhile.
+      await tx.$executeRaw`
+        UPDATE "Coupon"
+        SET "usedCount" = GREATEST("usedCount" - 1, 0), "updatedAt" = now()
+        WHERE "id" = ${placed.couponId}::uuid`;
+    }
   }
 
   private async setStatus(

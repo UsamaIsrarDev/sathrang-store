@@ -539,7 +539,7 @@ If requested quantity exceeds stock, the API returns `409 OUT_OF_STOCK` with `de
 | GET | `/admin/orders/:id` | Staff | Full order with payments and history |
 | PATCH | `/admin/orders/:id/status` | Staff | Change status, optional tracking info |
 
-> **Status:** `/coupons/validate`, `/checkout/quote`, `POST /checkout`, `GET /orders`, `GET /orders/:number`, `POST /orders/:number/cancel` and `GET /track-order` are `built`. The `/admin/orders` routes are `planned`.
+> **Status:** `/coupons/validate`, `/checkout/quote`, `POST /checkout`, `GET /orders`, `GET /orders/:number`, `POST /orders/:number/cancel`, `GET /track-order` and the three `/admin/orders` routes are `built`.
 
 **POST `/checkout/quote`** takes `{ "couponCode": "WELCOME10" }` (optional) and uses the cart of the caller.
 
@@ -683,22 +683,75 @@ For a logged-in customer, about their **own** orders only (a guest gets `401`). 
 
 It shows where the order is and what is in it, and nothing personal: no email, no address, no SKU, no payment. The response is sent with `Cache-Control: no-store`. A wrong email and a number that does not exist both answer `404 Order not found`, the same body, so the route cannot be used to find out which numbers exist. Missing or invalid fields (including a number that is not a whole number from 1 to 2147483647, or an unknown field) are `422`; too many requests are `429`. The browser of a guest polls this route after the payment to see the order turn `PAID`.
 
+### Orders (admin)
+
+Roles `MANAGER` and `ADMIN`. A customer gets `403`, a guest `401`.
+
+**GET `/admin/orders`**: every order, newest first, with `meta`. Filters (all optional):
+
+| Query | Meaning |
+| --- | --- |
+| `page`, `limit` | Default 1 and 20, at most 100 |
+| `status` | One of the order statuses, otherwise `422` |
+| `from`, `to` | Days like `2026-12-31` (UTC). `from` starts at midnight and `to` includes its whole day. A bad date, or `from` after `to`, is `422` |
+| `search` | An order number (`1042` or `#1042`) or part of the customer's email, ignoring case. Up to 100 characters |
+
+```json
+{
+  "data": [
+    { "id": "6f1c...", "number": 1042, "status": "PAID", "email": "anna@example.com", "guest": false,
+      "currency": "EUR", "totalCents": 2696, "itemCount": 3, "placedAt": "2026-12-15T10:00:00.000Z", "needsRefund": false }
+  ],
+  "meta": { "page": 1, "limit": 20, "total": 1, "totalPages": 1 }
+}
+```
+
+`guest` is true when the order has no account. `itemCount` is units. `needsRefund` is true for a cancelled order that the customer was charged for (see below).
+
+**GET `/admin/orders/:id`** (the `id` is the UUID, not the number; a malformed id is `400`, an unknown one `404`): the summary fields plus `userId`, `couponCode`, the totals, `items` (with `variantId`, which is `null` if the variant was deleted, and `sku`), both addresses, `note`, `carrier`, `trackingNumber`, `updatedAt`, and:
+
+- `payments`: every attempt, oldest first: `id`, `provider`, `status`, `amountCents`, `currency`, `providerRef` (the Stripe payment to look up, for a refund). The raw webhook payload is not included.
+- `history`: `[{ status, note, createdAt }]`, with the staff notes the customer does not see.
+- `allowedStatuses`: what staff can choose next. It is the list of buttons for the admin page.
+
 **Order status flow**
 
 ```text
 PENDING_PAYMENT -> PAID -> PROCESSING -> SHIPPED -> DELIVERED
-PENDING_PAYMENT -> CANCELLED
-PAID | PROCESSING -> CANCELLED (stock returned)
-PAID | PROCESSING | SHIPPED | DELIVERED -> REFUNDED
+PENDING_PAYMENT | PAID | PROCESSING -> CANCELLED
+PAID | PROCESSING | SHIPPED | DELIVERED -> REFUNDED   (only by the Stripe refund)
 ```
 
-Any other transition returns `422 INVALID_STATUS_TRANSITION`. Every change is written to `OrderStatusHistory`. Unpaid orders are cancelled automatically after 30 minutes and their stock is returned (a sweep inside the API).
+| From | Staff can choose |
+| --- | --- |
+| `PENDING_PAYMENT` | `CANCELLED` |
+| `PAID` | `PROCESSING`, `CANCELLED` |
+| `PROCESSING` | `SHIPPED`, `CANCELLED` |
+| `SHIPPED` | `DELIVERED` |
+| `DELIVERED`, `CANCELLED`, `REFUNDED` | nothing |
+
+`PAID` and `REFUNDED` can never be set by hand: they come only from the payment (the webhook), so an order is never paid without money or refunded without a refund. Any other change is `422 INVALID_STATUS_TRANSITION` with the reason in `message`, and nothing changes. Every change is written to `OrderStatusHistory`. Unpaid orders are also cancelled automatically after 30 minutes (a sweep inside the API).
 
 **PATCH `/admin/orders/:id/status`**
 
 ```json
 { "status": "SHIPPED", "carrier": "DHL", "trackingNumber": "JD0146000012345", "note": "Left warehouse" }
 ```
+
+`status` is required. `note` (up to 500 characters) is optional; when left out the history gets a short default such as `Order shipped`. `carrier` and `trackingNumber` (up to 100 characters each) are **required to ship** (unless the order already has them) and **refused for any other status** (`422` on the field), so they cannot be overwritten by mistake. Unknown fields and empty strings are `422`. Response `200` with the order as in the detail.
+
+| Case | Answer |
+| --- | --- |
+| A step on the flow | `200`; the customer sees the new status in `/orders` and `/track-order` |
+| Ship without carrier or tracking number | `422 VALIDATION_ERROR` on `carrier` or `trackingNumber`; the order is unchanged |
+| A step that is not on the flow, the same status again, or `PAID` / `REFUNDED` | `422 INVALID_STATUS_TRANSITION` |
+| Cancel a `PENDING_PAYMENT` order | The payment is cancelled at Stripe first; then the stock and coupon use come back (`RESERVATION_RELEASE`) and the payment is `FAILED` |
+| Cancel while the customer is paying at that moment | `409 PAYMENT_IN_PROGRESS`; the order is left as it is |
+| Cancel a `PAID` or `PROCESSING` order | The stock and the coupon use come back as `RETURN` movements with the staff member's id. The payment stays `CAPTURED`: **refund it in Stripe** |
+| Two people cancel at once | One gets `200`, the other `422`; the stock comes back once |
+| Order not found | `404` |
+
+**Refunds.** Cancelling a paid order does not move money. The detail shows `needsRefund: true` (and so does the list), and the API logs a warning with the Stripe reference. The same flag appears when a payment arrives for an order that had already expired. Refund the whole payment in the Stripe dashboard: the `charge.refunded` webhook then marks the payment `REFUNDED`, the flag goes away, and the order stays `CANCELLED` (its goods never left). An automatic refund is `planned`.
 
 ---
 

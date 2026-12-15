@@ -195,7 +195,7 @@ Later (search): a GIN index on `to_tsvector('simple', title || ' ' || coalesce(d
 | --- | --- |
 | A product must have at least one variant | `ProductsService` |
 | Stock is decremented only inside the checkout transaction, with `UPDATE ... WHERE stock >= qty` so two buyers cannot oversell | `OrdersService` |
-| Order status transitions follow the allowed flow | `OrdersService` |
+| Order status transitions follow the allowed flow (staff cannot set `PAID` or `REFUNDED`) | `order-status-rules`, applied by `OrdersService.advance` |
 | Only customers with a delivered order can review the product | `ReviewsService` |
 | Guest cart is merged into the user cart on login | `CartService` |
 | Unpaid orders are cancelled after 30 minutes and stock is returned | sweep in the API (`OrderExpiryService`) |
