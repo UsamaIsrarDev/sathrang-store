@@ -93,3 +93,65 @@ export const DEFAULT_NOTE: Partial<Record<OrderStatus, string>> = {
   DELIVERED: 'Order delivered',
   CANCELLED: 'Cancelled by staff',
 };
+
+/** A shipment exists from the moment the order is shipped. */
+export const canCorrectTracking = (status: OrderStatus): boolean =>
+  status === 'SHIPPED' || status === 'DELIVERED';
+
+export interface Tracking {
+  carrier: string | null;
+  trackingNumber: string | null;
+}
+
+/**
+ * The tracking details after a correction, or a `422` when it cannot be made:
+ * the order has no shipment yet (or never will), nothing was sent, or what was
+ * sent is what is stored. A field that is left out keeps its stored value.
+ */
+export function correctedTracking(
+  status: OrderStatus,
+  sent: ShippingDetails,
+  stored: Tracking,
+): Tracking {
+  if (!canCorrectTracking(status)) {
+    throw new UnprocessableEntityException({
+      error: 'TRACKING_NOT_AVAILABLE',
+      message:
+        status === 'PAID' || status === 'PROCESSING'
+          ? 'Tracking is set when the order is shipped'
+          : `An order that is ${status} has no shipment to correct`,
+    });
+  }
+  if (!sent.carrier && !sent.trackingNumber) {
+    throw new FieldValidationException(
+      'trackingNumber',
+      'Send a carrier or a tracking number to correct',
+    );
+  }
+  const next: Tracking = {
+    carrier: sent.carrier ?? stored.carrier,
+    trackingNumber: sent.trackingNumber ?? stored.trackingNumber,
+  };
+  if (
+    next.carrier === stored.carrier &&
+    next.trackingNumber === stored.trackingNumber
+  ) {
+    throw new UnprocessableEntityException({
+      error: 'TRACKING_UNCHANGED',
+      message: 'The order already has these tracking details',
+    });
+  }
+  return next;
+}
+
+/** What the history says about a correction: the old and the new details. */
+export function trackingNote(
+  from: Tracking,
+  to: Tracking,
+  note?: string,
+): string {
+  const show = ({ carrier, trackingNumber }: Tracking) =>
+    `${carrier ?? '-'} ${trackingNumber ?? '-'}`;
+  const change = `Tracking changed from ${show(from)} to ${show(to)}`;
+  return note ? `${change}. ${note}` : change;
+}

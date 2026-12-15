@@ -17,6 +17,7 @@ import {
 import type { ListAdminOrdersQueryDto } from './dto/list-admin-orders-query.dto';
 import type { RefundOrderDto } from './dto/refund-order.dto';
 import type { UpdateOrderStatusDto } from './dto/update-order-status.dto';
+import type { UpdateOrderTrackingDto } from './dto/update-order-tracking.dto';
 import { assertRefundable } from './order-refund-rules';
 import { OrdersService } from './orders.service';
 import { DEFAULT_NOTE, assertShippingDetails } from './order-status-rules';
@@ -143,6 +144,21 @@ export class AdminOrdersService {
       note: dto.note,
       carrier: dto.carrier,
       trackingNumber: dto.trackingNumber,
+      actorId,
+    });
+    return this.get(id);
+  }
+
+  /** Fixes the carrier or tracking number of a shipped order. */
+  async updateTracking(
+    id: string,
+    dto: UpdateOrderTrackingDto,
+    actorId: string,
+  ): Promise<AdminOrderDetail> {
+    await this.orders.correctTracking(id, {
+      carrier: dto.carrier,
+      trackingNumber: dto.trackingNumber,
+      note: dto.note,
       actorId,
     });
     return this.get(id);

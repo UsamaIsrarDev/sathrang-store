@@ -19,6 +19,7 @@ import { AdminOrdersService } from './admin-orders.service';
 import { ListAdminOrdersQueryDto } from './dto/list-admin-orders-query.dto';
 import { RefundOrderDto } from './dto/refund-order.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
+import { UpdateOrderTrackingDto } from './dto/update-order-tracking.dto';
 
 @Roles('MANAGER', 'ADMIN')
 @Controller('admin/orders')
@@ -44,6 +45,15 @@ export class AdminOrdersController {
     @CurrentUser('id') actorId: string,
   ): Promise<AdminOrderDetail> {
     return this.orders.updateStatus(id, dto, actorId);
+  }
+
+  @Patch(':id/tracking')
+  updateTracking(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateOrderTrackingDto,
+    @CurrentUser('id') actorId: string,
+  ): Promise<AdminOrderDetail> {
+    return this.orders.updateTracking(id, dto, actorId);
   }
 
   /** Money: admins only, and a limit of its own against a runaway client. */
