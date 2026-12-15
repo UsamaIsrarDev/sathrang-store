@@ -100,7 +100,7 @@ Key points:
 - The order exists **before** payment, in `PENDING_PAYMENT`, with stock already reserved.
 - Only the webhook can mark an order paid. The browser redirect only shows a "processing" page and polls `GET /orders/:number`.
 - The webhook is idempotent: a second delivery finds the payment already `CAPTURED` and does nothing.
-- If payment never arrives, a delayed BullMQ job cancels the order after 30 minutes and returns the stock (`RESERVATION_RELEASE` movement).
+- If payment never arrives, a sweep that runs every minute inside the API cancels the order after `ORDER_EXPIRY_MINUTES` (30) and returns the stock (`RESERVATION_RELEASE` movement) and the coupon use. It cancels the Stripe payment first, so the customer cannot pay an order that was already given up.
 - Totals are always calculated on the server from database prices.
 
 ## 4. Stock consistency
@@ -140,7 +140,7 @@ sequenceDiagram
 | Queue | Jobs |
 | --- | --- |
 | `mail` | Order confirmation, shipping update, password reset, welcome |
-| `orders` | Cancel unpaid order after 30 minutes, return stock |
+| `orders` | Not used for now: unpaid orders are cancelled by a sweep in the API (decision 55) |
 | `maintenance` | Delete expired sessions and reset tokens, merge old guest carts |
 
 Jobs are retried with backoff and must be idempotent.
@@ -244,5 +244,9 @@ Hosting is **not decided yet**. Requirements: a long-running Node process (not s
 | 52 | A failed payment does not cancel the order; the amount and currency of a success must match; money for an already cancelled order is recorded but does not pay it | Stripe lets the customer retry on the same payment, so "failed" is not final. Marking an order paid for a different sum would be wrong in the books. A cancelled order's stock may already be sold again, so it cannot become paid; it needs a refund, which is logged for staff (automatic refunds can come later) |
 | 53 | The webhook checks the signature over the raw body (`rawBody: true` in `main.ts`), has no login and no rate limit, and answers `503` without a secret and `400` for a bad signature | Parsed JSON does not match the signature. The signature is the only proof of the caller, so a burst of valid events must not be throttled. `503` makes Stripe retry later; `400` tells it the request is wrong |
 | 54 | Each payment keeps a short summary of the last webhook, not the whole event. A live Stripe key is refused outside production, and both keys are required in production | A full event carries billing and card details we have no use for. A live key in a test run would charge real cards, and a production server without the webhook secret would never confirm a paid order, so it should not start |
+
+| 55 | Unpaid orders are cancelled by a sweep that reads the database every minute (`OrderExpiryService`), not by a delayed BullMQ job | An order that waits for payment is already a row, so nothing is lost by a restart, and no new service (Redis is not used by any code yet) is needed. Two API processes can sweep at once: cancelling locks the order and does nothing for an order that is not waiting. The delay is at most one minute late. It can move to a queue later without changing `releaseUnpaid` |
+| 56 | The sweep cancels the Stripe payment first and leaves the order alone when that fails | Stripe refuses to cancel a payment that just succeeded. Cancelling the order anyway would give the stock to someone else while a customer has paid for it. The order is tried again next minute, and the webhook marks it paid if it did succeed. A payment that Stripe already shows as cancelled counts as cancelled |
+| 57 | An order that cannot be cancelled in a sweep is skipped for the rest of that sweep, and a sweep handles at most 1000 orders | One order with a stuck payment must not block the old orders behind it, and a long backlog must not keep the process busy; the next sweep continues |
 
 Add a row here for every important decision, with the reason.

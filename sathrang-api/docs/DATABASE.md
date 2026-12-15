@@ -198,7 +198,7 @@ Later (search): a GIN index on `to_tsvector('simple', title || ' ' || coalesce(d
 | Order status transitions follow the allowed flow | `OrdersService` |
 | Only customers with a delivered order can review the product | `ReviewsService` |
 | Guest cart is merged into the user cart on login | `CartService` |
-| Unpaid orders are cancelled after 30 minutes and stock is returned | background job |
+| Unpaid orders are cancelled after 30 minutes and stock is returned | sweep in the API (`OrderExpiryService`) |
 
 ## 6. Working with the schema
 
