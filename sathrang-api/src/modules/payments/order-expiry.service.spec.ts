@@ -1,6 +1,5 @@
 import type { ConfigService } from '@nestjs/config';
 import type { PrismaService } from '../../prisma/prisma.service';
-import type { OrdersService } from '../orders/orders.service';
 import { OrderExpiryService } from './order-expiry.service';
 import type { PaymentsService } from './payments.service';
 
@@ -8,7 +7,6 @@ function setup(nodeEnv: string) {
   const findMany = jest.fn();
   const service = new OrderExpiryService(
     { order: { findMany } } as unknown as PrismaService,
-    {} as OrdersService,
     {} as PaymentsService,
     {
       getOrThrow: (key: string) =>
