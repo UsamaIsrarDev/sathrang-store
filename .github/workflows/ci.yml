@@ -23,7 +23,7 @@ jobs:
       DATABASE_URL: postgresql://sathrang:sathrang_dev_password@localhost:5432/sathrang
     services:
       postgres:
-        image: postgres:16-alpine
+        image: mirror.gcr.io/library/postgres:16-alpine
         env:
           POSTGRES_USER: sathrang
           POSTGRES_PASSWORD: sathrang_dev_password
@@ -37,7 +37,7 @@ jobs:
           --health-retries 10
       # The email queue test (database 15 of this Redis).
       redis:
-        image: redis:7-alpine
+        image: mirror.gcr.io/library/redis:7-alpine
         ports:
           - 6379:6379
         options: >-

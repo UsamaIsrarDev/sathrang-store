@@ -106,7 +106,7 @@ sequenceDiagram
   Note over B: AuthProvider exposes user, role, isLoading
 ```
 
-- **Session restore:** on every full page load the `AuthProvider` calls `/auth/refresh`. Until it answers, protected pages show a skeleton, not the login page (avoids a redirect flash).
+- **Session restore:** the `useAuth()` hook (React Query key `["auth","me"]`) calls `/auth/refresh`, then `GET /me`. There is no separate `AuthProvider`: the query cache already shares the user. While it loads, protected pages show a skeleton, not the login page (avoids a redirect flash).
 - **No route middleware.** The API sets the refresh cookie with `Path=/api/v1/auth`, so a page request such as `/account` never carries it. `/account/*` and `/admin/*` are guarded in their layouts: skeleton while the session is restored, then redirect to `/login?next=...`. The API remains the real security.
 - **Role checks in the UI** (`useRole()`, `<RoleGate roles={["ADMIN"]}>`) hide links and show a 403 page. They are cosmetic: the API enforces roles and returns `403`.
 - **Logout** calls `POST /auth/logout`, clears the in-memory token, clears the React Query cache (`queryClient.clear()`), and redirects to `/`.
