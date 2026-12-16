@@ -17,6 +17,13 @@ export const SESSION_KEPT_AFTER_EXPIRY_DAYS = 7;
  */
 export const RESET_TOKEN_KEPT_AFTER_EXPIRY_DAYS = 1;
 
+/**
+ * A guest cart that nobody has touched for this long is abandoned. Its owner
+ * holds a token the API made, so the cart cannot be found without it, and a
+ * customer who logs in has already moved its lines with `POST /cart/merge`.
+ */
+export const GUEST_CART_UNTOUCHED_DAYS = 30;
+
 /** Rows deleted by one statement, so a big backlog never locks a table. */
 export const BATCH_SIZE = 1000;
 

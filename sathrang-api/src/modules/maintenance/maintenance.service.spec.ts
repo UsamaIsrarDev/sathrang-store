@@ -17,14 +17,16 @@ function rows(count: number, from = 0) {
 function createService(nodeEnv = 'test') {
   const session = { findMany: jest.fn(), deleteMany: jest.fn() };
   const resetToken = { findMany: jest.fn(), deleteMany: jest.fn() };
-  session.findMany.mockResolvedValue([]);
-  resetToken.findMany.mockResolvedValue([]);
-  session.deleteMany.mockResolvedValue({ count: 0 });
-  resetToken.deleteMany.mockResolvedValue({ count: 0 });
+  const cart = { findMany: jest.fn(), deleteMany: jest.fn() };
+  for (const table of [session, resetToken, cart]) {
+    table.findMany.mockResolvedValue([]);
+    table.deleteMany.mockResolvedValue({ count: 0 });
+  }
 
   const prisma = {
     session,
     passwordResetToken: resetToken,
+    cart,
   } as unknown as PrismaService;
   const config = {
     getOrThrow: () => ({ nodeEnv }),
@@ -33,6 +35,7 @@ function createService(nodeEnv = 'test') {
     service: new MaintenanceService(prisma, config),
     session,
     resetToken,
+    cart,
   };
 }
 
@@ -123,13 +126,49 @@ describe('MaintenanceService', () => {
     });
   });
 
+  describe('purgeGuestCarts', () => {
+    it('deletes guest carts untouched for 30 days, lines included', async () => {
+      const { service, cart } = createService();
+      cart.findMany.mockResolvedValueOnce(rows(2));
+      cart.deleteMany.mockResolvedValueOnce({ count: 2 });
+
+      await expect(service.purgeGuestCarts(now)).resolves.toBe(2);
+
+      // The age comes from the cart and from its lines: a cart in use only
+      // changes its lines. A customer's cart (`userId`) is never touched.
+      const since = new Date('2026-11-17T12:00:00Z');
+      const where = {
+        userId: null,
+        updatedAt: { lt: since },
+        items: { none: { updatedAt: { gte: since } } },
+      };
+      expect(cart.findMany).toHaveBeenCalledWith({
+        where,
+        select: { id: true },
+        take: BATCH_SIZE,
+      });
+      expect(cart.deleteMany).toHaveBeenCalledWith({
+        where: { id: { in: ['id-0', 'id-1'] }, ...where },
+      });
+    });
+
+    it('does nothing when no cart was abandoned', async () => {
+      const { service, cart } = createService();
+
+      await expect(service.purgeGuestCarts(now)).resolves.toBe(0);
+      expect(cart.deleteMany).not.toHaveBeenCalled();
+    });
+  });
+
   describe('tick', () => {
-    it('cleans both kinds of row and logs what it deleted', async () => {
-      const { service, session, resetToken } = createService();
+    it('cleans every kind of row and logs what it deleted', async () => {
+      const { service, session, resetToken, cart } = createService();
       session.findMany.mockResolvedValueOnce(rows(2));
       session.deleteMany.mockResolvedValueOnce({ count: 2 });
       resetToken.findMany.mockResolvedValueOnce(rows(1));
       resetToken.deleteMany.mockResolvedValueOnce({ count: 1 });
+      cart.findMany.mockResolvedValueOnce(rows(4));
+      cart.deleteMany.mockResolvedValueOnce({ count: 4 });
       const log = jest.spyOn(Logger.prototype, 'log').mockImplementation();
 
       await service.tick(now);
@@ -138,6 +177,7 @@ describe('MaintenanceService', () => {
       expect(log).toHaveBeenCalledWith(
         'Deleted 1 expired password reset tokens',
       );
+      expect(log).toHaveBeenCalledWith('Deleted 4 abandoned guest carts');
     });
 
     it('is quiet when there was nothing to delete', async () => {

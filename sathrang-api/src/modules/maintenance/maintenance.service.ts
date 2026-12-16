@@ -10,6 +10,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import {
   BATCH_SIZE,
   cutoffBefore,
+  GUEST_CART_UNTOUCHED_DAYS,
   MAX_BATCHES,
   RESET_TOKEN_KEPT_AFTER_EXPIRY_DAYS,
   SESSION_KEPT_AFTER_EXPIRY_DAYS,
@@ -68,6 +69,9 @@ export class MaintenanceService
       await this.attempt('expired password reset tokens', () =>
         this.purgeResetTokens(now),
       );
+      await this.attempt('abandoned guest carts', () =>
+        this.purgeGuestCarts(now),
+      );
     } finally {
       this.running = false;
     }
@@ -114,6 +118,41 @@ export class MaintenanceService
         (
           await this.prisma.passwordResetToken.deleteMany({
             where: { id: { in: ids }, expiresAt },
+          })
+        ).count,
+    );
+  }
+
+  /**
+   * Deletes guest carts that nobody touched for 30 days. Returns how many.
+   *
+   * The age of a cart is not `Cart.updatedAt` alone: adding or changing a line
+   * only changes the `CartItem`, so a cart that is in use would look old.
+   * Its lines are deleted with it (`onDelete: Cascade`). A cart of a customer
+   * is never deleted, whatever its age.
+   */
+  async purgeGuestCarts(now: Date = new Date()): Promise<number> {
+    const since = cutoffBefore(now, GUEST_CART_UNTOUCHED_DAYS);
+    const untouched = {
+      userId: null,
+      updatedAt: { lt: since },
+      items: { none: { updatedAt: { gte: since } } },
+    };
+    return this.inBatches(
+      async (take) =>
+        (
+          await this.prisma.cart.findMany({
+            where: untouched,
+            select: { id: true },
+            take,
+          })
+        ).map((row) => row.id),
+      // The condition is checked again by this statement, so a cart that got a
+      // new line after the search is left alone.
+      async (ids) =>
+        (
+          await this.prisma.cart.deleteMany({
+            where: { id: { in: ids }, ...untouched },
           })
         ).count,
     );
