@@ -73,3 +73,27 @@ jobs:
       # Real PostgreSQL, in a private schema of the service database, and a real
       # Redis for the email queue.
       - run: pnpm test:int
+
+  client:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sathrang-client
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: sathrang-client/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm build
