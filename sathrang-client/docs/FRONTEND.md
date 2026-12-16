@@ -107,10 +107,10 @@ sequenceDiagram
 ```
 
 - **Session restore:** on every full page load the `AuthProvider` calls `/auth/refresh`. Until it answers, protected pages show a skeleton, not the login page (avoids a redirect flash).
-- **`middleware.ts`** is a convenience, not security. It can only see that a `refresh_token` cookie exists, not that it is valid. If the cookie is missing on `/account/*` or `/admin/*`, it redirects to `/login?next=...`. It cannot check the role.
+- **No route middleware.** The API sets the refresh cookie with `Path=/api/v1/auth`, so a page request such as `/account` never carries it. `/account/*` and `/admin/*` are guarded in their layouts: skeleton while the session is restored, then redirect to `/login?next=...`. The API remains the real security.
 - **Role checks in the UI** (`useRole()`, `<RoleGate roles={["ADMIN"]}>`) hide links and show a 403 page. They are cosmetic: the API enforces roles and returns `403`.
 - **Logout** calls `POST /auth/logout`, clears the in-memory token, clears the React Query cache (`queryClient.clear()`), and redirects to `/`.
-- **Open question:** the refresh cookie is set by the API's host. The client middleware only sees it if both share a site (same parent domain or a local proxy). Decide in step 2 (`feature/auth`): either serve the API under the same domain (`api.example.com` with `Domain=.example.com`) or add a Next.js rewrite so `/api/*` proxies to the API.
+- **Same origin:** `next.config.ts` rewrites `/api/v1/*` to the API, so the refresh cookie is first-party.
 
 ## 6. Cart
 
@@ -225,5 +225,8 @@ Mock the API at the network layer (MSW), not by mocking hooks, so the real wrapp
 | F4 | Filters live in the URL | Shareable links, working back button |
 | F5 | Checkout is open to guests | Visitors from adverts can buy without an account |
 | F6 | Tailwind with central tokens | One source of truth for themes (see [UI_DESIGN.md](UI_DESIGN.md)) |
+| F7 | The browser reaches the API through a Next.js rewrite | First-party cookie, no CORS in the browser |
+| F8 | Protected routes are guarded on the client, not by middleware | The refresh cookie is limited to the auth routes |
+| F9 | Next.js Cache Components: cached data uses `"use cache"` with `cacheLife`, not a route `revalidate` export | Default of the current Next.js; the times in section 2 stay the same |
 
 Add a row for every important frontend decision, with the reason.

@@ -38,7 +38,7 @@ Next.js + TypeScript frontend for the Sathrang store: the public storefront, the
 | | `/admin/orders`, `/admin/orders/[id]`, `/admin/inventory`, `/admin/reviews`, `/admin/blog`, `/admin/messages` | Operations | Staff |
 | | `/admin/customers`, `/admin/settings` | Users and settings | Admin |
 
-Access is enforced by Next.js `middleware.ts` (redirect) **and** by the API (the real security).
+Access is guarded by the `(account)` and `admin` layouts (redirect) **and** by the API (the real security).
 
 What each page shows and which endpoints it calls: [docs/PAGES.md](docs/PAGES.md). How rendering, data and auth work: [docs/FRONTEND.md](docs/FRONTEND.md). Colours, fonts and components: [docs/UI_DESIGN.md](docs/UI_DESIGN.md).
 
@@ -68,7 +68,6 @@ sathrang-client/
       globals.css
       tokens                   colours, spacing, typography (single source)
     config/                    site config, navigation
-    middleware.ts              route protection
   .env.example
 ```
 
@@ -97,7 +96,8 @@ Copy `.env.example` to `.env.local`. Never commit `.env.local`.
 
 | Variable | Purpose |
 | --- | --- |
-| `NEXT_PUBLIC_API_URL` | API base URL, for example `http://localhost:4000/api/v1` |
+| `API_ORIGIN` | Where the Next.js server reaches the API (rewrite target) |
+| `NEXT_PUBLIC_API_URL` | API base URL, normally `/api/v1` |
 | `NEXT_PUBLIC_SITE_URL` | Public site URL (metadata, sitemap) |
 | `NEXT_PUBLIC_STRIPE_PUBLIC_KEY` | Stripe publishable key |
 | `NEXT_PUBLIC_PAYPAL_CLIENT_ID` | PayPal client id |
