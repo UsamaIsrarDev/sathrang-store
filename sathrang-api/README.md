@@ -17,7 +17,7 @@ Backend docs: [API contract](docs/API.md), [database model](docs/DATABASE.md), [
 | Validation | class-validator and class-transformer, global `ValidationPipe` |
 | Auth | JWT access token (15 min) + rotating refresh token in an httpOnly cookie; passwords hashed with argon2id (`@node-rs/argon2`) |
 | Docs | Swagger at `/api/docs` |
-| Jobs | BullMQ + Redis (order emails: paid, shipped, corrected tracking). Unpaid orders are released by a sweep inside the API |
+| Jobs | BullMQ + Redis (order emails: paid, shipped, corrected tracking). Unpaid orders are released by a sweep inside the API, and old sessions, reset tokens and guest carts are deleted by a timer in the API |
 | Payments | Stripe, PayPal (webhooks) |
 | Tests | Jest 30 (unit), Supertest (e2e) |
 | Lint and format | oxlint (type-aware), Prettier |

@@ -74,9 +74,9 @@ Models are added to `schema.prisma` in small steps, each in its own migration, t
 | `status` | UserStatus | `ACTIVE` (default), `SUSPENDED` |
 | `emailVerifiedAt` | DateTime? | |
 
-**Session** (refresh tokens): `userId`, `familyId`, `refreshTokenHash` (unique), `userAgent?`, `ip?`, `expiresAt`, `revokedAt?`. One row per refresh token: a refresh retires the row and adds a new one with the same `familyId`, so one login is one family. Deleted with the user.
+**Session** (refresh tokens): `userId`, `familyId`, `refreshTokenHash` (unique), `userAgent?`, `ip?`, `expiresAt`, `revokedAt?`. One row per refresh token: a refresh retires the row and adds a new one with the same `familyId`, so one login is one family. Deleted with the user. A retired row stays until it expires, because replaying a retired token is how a stolen login is detected, and `MaintenanceService` deletes a row 7 days after `expiresAt`, never because of `revokedAt` (decision 79).
 
-**PasswordResetToken**: `userId`, `tokenHash` (unique), `expiresAt`, `usedAt?`. `usedAt` is set when the link is used, and also when a newer link replaces it or a password reset uses up the others, so an unused, unexpired row is a link that still works. Rows are not deleted yet; the `maintenance` job will remove old ones.
+**PasswordResetToken**: `userId`, `tokenHash` (unique), `expiresAt`, `usedAt?`. `usedAt` is set when the link is used, and also when a newer link replaces it or a password reset uses up the others, so an unused, unexpired row is a link that still works. `MaintenanceService` deletes a row 1 day after `expiresAt` (decision 79).
 
 **Address**: `userId`, `label?`, `fullName`, `phone?`, `line1`, `line2?`, `city`, `region?`, `postalCode`, `country`, `isDefaultShipping`, `isDefaultBilling`. Deleted with the user. A user with addresses has exactly one `isDefaultShipping` and one `isDefaultBilling` address. The database does not enforce this (a partial unique index is not something Prisma's schema can describe without drift); the `addresses` service does, and locks the user's row (`SELECT ... FOR UPDATE`) in every write so that requests at the same time cannot break it. At most 20 addresses per user.
 
@@ -119,7 +119,7 @@ Models are added to `schema.prisma` in small steps, each in its own migration, t
 
 ### 3.3 Cart and wishlist
 
-**Cart**: `userId?` (unique) or `guestToken?` (unique). A guest cart has no user.
+**Cart**: `userId?` (unique) or `guestToken?` (unique). A guest cart has no user. `MaintenanceService` deletes a guest cart that neither the cart nor any of its lines changed for 30 days, lines included (decision 79); a customer's cart is never deleted. The age counts the lines because adding or changing an item only changes the `CartItem`, not `Cart.updatedAt`.
 **CartItem**: `cartId`, `variantId`, `quantity`. Unique on (`cartId`, `variantId`).
 **WishlistItem**: composite key (`userId`, `productId`).
 
@@ -201,6 +201,7 @@ Later (search): a GIN index on `to_tsvector('simple', title || ' ' || coalesce(d
 | Only customers with a delivered order can review the product | `ReviewsService` |
 | Guest cart is merged into the user cart on login | `CartService` |
 | Unpaid orders are cancelled after 30 minutes and stock is returned | sweep in the API (`OrderExpiryService`) |
+| Expired sessions (after 7 days), expired reset tokens (after 1 day) and abandoned guest carts (30 days untouched) are deleted | timer in the API (`MaintenanceService`) |
 
 ## 6. Working with the schema
 
