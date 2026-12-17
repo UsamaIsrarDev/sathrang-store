@@ -53,6 +53,8 @@ States: any section whose list is empty is **hidden**, not shown empty. If the w
 
 Sections: breadcrumb (from the API), title and description, **filter panel** (brand, price range, in stock, on sale) in a sidebar on `lg` and a bottom sheet on mobile, **sort select** (`-createdAt`, `price`, `-price`, `title`, `-popularity`), result count, product grid, pagination.
 
+> **Built so far:** breadcrumb, title and description, child categories, sort select, result count, product grid and pagination. Filters (brand, price, in stock, on sale) and the active-filter chips are not built yet. A page past the last page answers with the not-found page.
+
 Behaviour:
 
 - Every filter and sort change updates the query string and keeps the other parameters; changing a filter resets `page` to 1.
