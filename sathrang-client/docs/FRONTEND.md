@@ -2,7 +2,7 @@
 
 How `sathrang-client` renders pages, loads data, handles auth, cart and checkout. [sathrang-client/CLIENT.md](../CLIENT.md) lists the stack, routes and naming rules; this document explains **how the pieces work together** and why. Read it before adding a page or a feature.
 
-> **Status:** design. Nothing is built yet. Sections are updated in the same pull request that changes the behaviour.
+> **Status:** design. Built so far: the API client, login and register, and the category listing (`/category/[slug]`). Sections are updated in the same pull request that changes the behaviour.
 
 Related: [API.md](../../sathrang-api/docs/API.md) (contract), [ARCHITECTURE.md](../../sathrang-api/docs/ARCHITECTURE.md) (system view), [UI_DESIGN.md](UI_DESIGN.md) (design system), [PAGES.md](PAGES.md) (page specs).
 
@@ -29,6 +29,8 @@ Related: [API.md](../../sathrang-api/docs/API.md) (contract), [ARCHITECTURE.md](
 | `/admin/*` | Client, `noindex` | `/admin/*` | React Query |
 
 Why account and admin are client-rendered: the access token lives **in browser memory** (see section 5), so a Server Component cannot call a protected endpoint on the user's behalf. Public catalog data needs no token, so it can be rendered on the server and cached.
+
+**Built (category page):** the data part of a catalog page is an async component inside `<Suspense>`, because `cacheComponents` does not allow reading `params` or `searchParams` outside one. The shell is prerendered and the products stream in. A side effect: once streaming has begun the status code cannot change, so an unknown slug or a page past the end shows the not-found page with status `200` and `<meta name="robots" content="noindex">`. Search engines do not index it. Filters, brand pages and the product page follow the same pattern. The server variant of the API client is `src/lib/api/server.ts`; it sends no cookie or token.
 
 Stock and price shown in a cached page can be slightly old. The cart and checkout always re-read from the API, and the API rejects stale quantities with `409 OUT_OF_STOCK`.
 
