@@ -3,6 +3,7 @@ import type { Address } from '@/features/addresses/types';
 import type { AddressValues } from '@/features/addresses/schemas';
 import {
   addressLines,
+  billingFor,
   cleanNote,
   initialSelection,
   NEW_ADDRESS,
@@ -48,6 +49,58 @@ describe('initialSelection', () => {
   });
   it('asks for a new address when none is saved', () => {
     expect(initialSelection([])).toBe(NEW_ADDRESS);
+  });
+});
+
+describe('initialSelection for billing', () => {
+  it('picks the default billing address, not the default shipping one', () => {
+    const list = [
+      address({ id: 'a1', isDefaultShipping: true }),
+      address({ id: 'a2', isDefaultBilling: true }),
+    ];
+    expect(initialSelection(list, 'billing')).toBe('a2');
+    expect(initialSelection(list, 'shipping')).toBe('a1');
+  });
+  it('falls back to the first address, and to a new one when none is saved', () => {
+    expect(initialSelection([address({ id: 'a1' }), address({ id: 'a2' })], 'billing')).toBe('a1');
+    expect(initialSelection([], 'billing')).toBe(NEW_ADDRESS);
+  });
+});
+
+describe('resolveSelection for billing', () => {
+  const list = [address({ id: 'a1', isDefaultShipping: true }), address({ id: 'a2', isDefaultBilling: true })];
+  it('starts at the default billing address', () => {
+    expect(resolveSelection(null, list, 'billing')).toBe('a2');
+  });
+  it('does not keep a billing id that is gone', () => {
+    expect(resolveSelection('deleted', list, 'billing')).toBe('a2');
+  });
+  it('keeps what the customer picked', () => {
+    expect(resolveSelection('a1', list, 'billing')).toBe('a1');
+    expect(resolveSelection(NEW_ADDRESS, list, 'billing')).toBe(NEW_ADDRESS);
+  });
+});
+
+describe('billingFor', () => {
+  const saved1 = { kind: 'saved', addressId: 'a1' } as const;
+  const saved2 = { kind: 'saved', addressId: 'a2' } as const;
+  const typed = {
+    kind: 'inline',
+    address: { fullName: 'Anna Rossi', line1: 'Via Roma 1', city: 'Papozze', postalCode: '45010', country: 'IT' },
+  } as const;
+
+  it('sends nothing when the customer did not choose a billing address', () => {
+    expect(billingFor(saved1, undefined)).toBeUndefined();
+  });
+  it('sends nothing when billing is the same saved address as the delivery', () => {
+    expect(billingFor(saved1, saved1)).toBeUndefined();
+  });
+  it('keeps a different saved address', () => {
+    expect(billingFor(saved1, saved2)).toEqual(saved2);
+  });
+  it('keeps a typed address, even when the delivery address is typed too', () => {
+    expect(billingFor(typed, typed)).toEqual(typed);
+    expect(billingFor(saved1, typed)).toEqual(typed);
   });
 });
 

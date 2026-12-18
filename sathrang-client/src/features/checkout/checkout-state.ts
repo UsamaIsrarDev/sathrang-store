@@ -1,6 +1,6 @@
 import type { Address, OrderAddress } from '@/features/addresses/types';
 import type { AddressValues } from '@/features/addresses/schemas';
-import type { CheckoutStep } from './types';
+import type { AddressChoice, CheckoutStep } from './types';
 
 /** The radio value of "Use a new address". An address id is a UUID, so it never clashes. */
 export const NEW_ADDRESS = 'new';
@@ -11,17 +11,44 @@ export const CHECKOUT_STEPS: { id: CheckoutStep; label: string }[] = [
   { id: 'payment', label: 'Payment' },
 ];
 
-/** Selected at first: the default shipping address, else the first one, else a new one. */
-export function initialSelection(addresses: Address[]): string {
-  const preferred = addresses.find((address) => address.isDefaultShipping) ?? addresses[0];
+/** Which of the two addresses of an order a list of choices is for. */
+export type AddressRole = 'shipping' | 'billing';
+
+/**
+ * Selected at first: the customer's default address for that role (shipping or billing),
+ * else the first one, else a new one.
+ */
+export function initialSelection(addresses: Address[], role: AddressRole = 'shipping'): string {
+  const preferred =
+    addresses.find((address) => (role === 'billing' ? address.isDefaultBilling : address.isDefaultShipping)) ??
+    addresses[0];
   return preferred?.id ?? NEW_ADDRESS;
 }
 
 /** The choice that is still valid: an id that is gone falls back to the first choice. */
-export function resolveSelection(chosen: string | null, addresses: Address[]): string {
+export function resolveSelection(
+  chosen: string | null,
+  addresses: Address[],
+  role: AddressRole = 'shipping',
+): string {
   if (chosen === NEW_ADDRESS) return NEW_ADDRESS;
   if (chosen && addresses.some((address) => address.id === chosen)) return chosen;
-  return initialSelection(addresses);
+  return initialSelection(addresses, role);
+}
+
+/**
+ * The billing address to send. Billing to the same saved address as the shipping one is
+ * the same as sending none, so it is left out (the API then bills to the shipping address).
+ */
+export function billingFor(
+  shipping: AddressChoice,
+  billing: AddressChoice | undefined,
+): AddressChoice | undefined {
+  if (!billing) return undefined;
+  if (shipping.kind === 'saved' && billing.kind === 'saved' && shipping.addressId === billing.addressId) {
+    return undefined;
+  }
+  return billing;
 }
 
 /**
