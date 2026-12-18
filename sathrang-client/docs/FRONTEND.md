@@ -2,7 +2,7 @@
 
 How `sathrang-client` renders pages, loads data, handles auth, cart and checkout. [sathrang-client/CLIENT.md](../CLIENT.md) lists the stack, routes and naming rules; this document explains **how the pieces work together** and why. Read it before adding a page or a feature.
 
-> **Status:** design. Built so far: the API client, login and register, the category listing (`/category/[slug]`) and the product page (`/product/[slug]`). Sections are updated in the same pull request that changes the behaviour.
+> **Status:** design. Built so far: the API client, login and register, the category listing (`/category/[slug]`), the product page (`/product/[slug]`), the cart and the checkout with Stripe (`/checkout`, `/checkout/processing`, `/checkout/success`). Sections are updated in the same pull request that changes the behaviour.
 
 Related: [API.md](../../sathrang-api/docs/API.md) (contract), [ARCHITECTURE.md](../../sathrang-api/docs/ARCHITECTURE.md) (system view), [UI_DESIGN.md](UI_DESIGN.md) (design system), [PAGES.md](PAGES.md) (page specs).
 
@@ -154,11 +154,23 @@ flowchart TB
 Rules:
 
 1. Totals shown to the customer always come from `/checkout/quote` or the order response, never from local maths.
-2. The **Pay** button is disabled after the first click until the provider answers (prevents double orders). The API is the real guard.
+2. The **Pay** button is disabled after the first click until the provider answers (prevents double orders). The API is the real guard: it locks the cart, so two clicks make one order.
 3. The browser redirect never marks an order as paid. The processing page polls `GET /orders/:number` every 2 seconds for up to 60 seconds, then stops and tells the user to check My orders.
 4. Card details are entered only in Stripe's hosted fields. They never touch our code or state.
-5. Provider SDKs are loaded only on the checkout page (dynamic import) to keep other pages light.
+5. Provider SDKs are loaded only when the payment step needs them, to keep other pages light.
 6. On `PAYMENT_FAILED` the user stays on the pay step with a clear message and can retry or change method.
+
+How it is built (`features/checkout/`, `features/orders/`):
+
+- **The order is placed when Pay is pressed.** `POST /checkout` holds stock and empties the cart, so it is not called when the payment step opens. The Payment Element is shown first in deferred mode (`mode: 'payment'` with the total from the quote). Pay then runs `elements.submit()`, `POST /checkout`, and `stripe.confirmPayment` with the `clientSecret`. The amount given to Stripe is only for what it shows: the order is priced by the API.
+- **A retry pays the same order.** After the order exists it is kept in `useCheckout`, and a declined card is tried again with the same `clientSecret`. Another Pay does not place another order, and Back to review is hidden.
+- **The emptied cart is not a reason to leave.** Once the order is placed, the redirect to `/cart` and the quote refetch are switched off in `useCheckout`; without that the page would send the customer away in the middle of paying.
+- **Double click.** A `useRef` lock stops a second click before React has rendered the disabled button.
+- **Totals.** `/checkout/quote` is the only source of totals, with the coupon code in the same request. The API allows 20 quotes a minute, so a quote stays fresh for 30 seconds and window focus does not ask again. The order summary shows on every step.
+- **Errors.** Stripe's own sentence is shown only for card and validation errors. Any other error gets a general sentence that says nothing was charged, so no internal text reaches the customer.
+- **The result pages.** The browser coming back from Stripe proves nothing, so `/checkout/processing` asks the API every 2 seconds for up to 60 (`useOrderProgress`) and moves to `/checkout/success` when the status is `PAID` or later. A guest finds the order again with the number and the email, kept in session storage for the tab (`order-email.ts`).
+- **Stripe is loaded once** by `getStripe()` in `src/lib/stripe.ts`, only when the payment step mounts. Without `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` the step says that card payments are not set up.
+- **An expired order does not give the cart back.** The API cancels an order that is not paid in time and returns its stock, but the cart stays empty, so the customer adds the items again.
 
 ## 8. Forms
 
