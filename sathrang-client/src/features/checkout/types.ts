@@ -39,3 +39,36 @@ export type Quote = {
   taxCents: number;
   totalCents: number;
 };
+
+/** What `POST /checkout` takes. Totals are never sent: the API prices the cart itself. */
+export type PlaceOrderBody = {
+  paymentProvider: 'STRIPE';
+  /** A guest's email. A customer's account email is the default. */
+  email?: string;
+  shippingAddressId?: string;
+  shippingAddress?: OrderAddress;
+  couponCode?: string;
+  note?: string;
+};
+
+/** What `POST /checkout` answers. The order is saved and its payment is waiting. */
+export type PlacedOrder = {
+  order: {
+    number: number;
+    status: string;
+    currency: string;
+    email: string;
+    placedAt: string;
+    subtotalCents: number;
+    discountCents: number;
+    shippingCents: number;
+    taxCents: number;
+    totalCents: number;
+  };
+  payment: {
+    provider: 'STRIPE';
+    status: string;
+    /** What Stripe needs in the browser to take the payment. */
+    clientSecret: string;
+  };
+};
