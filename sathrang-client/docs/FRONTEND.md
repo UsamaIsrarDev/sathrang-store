@@ -123,6 +123,15 @@ sequenceDiagram
 - `available: false` on a line or `409 OUT_OF_STOCK` shows an inline warning on that line and disables checkout until fixed.
 - The cart drawer (Zustand `open` flag) and the `/cart` page use the same `useCart()` data.
 
+How it is built (`features/cart/`):
+
+- **One cache entry per owner.** `useCart()` uses the key `["cart", userId | "guest"]` and waits until the session is known, so a customer is never read as a guest. Mutations invalidate the prefix `["cart"]`.
+- **Wait for hydration.** `useCart()` also waits for `useHydrated()`. The server HTML has no cart data; a part of the page that hydrates late (inside a Suspense boundary, such as Add to cart) would otherwise start with data, and React does not repair a mismatched attribute like `disabled`, so the button would stay disabled.
+- **The token.** `api.ts` reads `cart_token` from `document.cookie` for each request and saves the `guestToken` of every guest cart response, which also replaces a stale token. The merge runs in `useAuthForm` right after the access token is set and before the user is put in the cache; a failed merge never blocks login and keeps the token for the next try.
+- **Quantity limits.** The API reports stock up to 10 and no more, so `availableQuantity` or `stock` of 10 means "10 or more" and the stepper then allows up to 99 (the line limit). `409 OUT_OF_STOCK` is shown as "Only N available." from `details[0].available`.
+- **A line above the stock** cannot be lowered one step at a time, because the API refuses every quantity above the stock. The first step down lands on the available quantity.
+- **Not optimistic yet.** Quantity changes and removals wait for the API and then refetch; optimistic updates are a later refinement.
+
 ## 7. Checkout flow
 
 Guests can check out as well as customers ([API.md](../../sathrang-api/docs/API.md#7-checkout-and-orders)). A guest sends `X-Cart-Token` and does not have to log in; a guest who does log in has the cart merged first.

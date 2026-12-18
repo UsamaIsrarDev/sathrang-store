@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { AuthStatus } from '@/features/auth/components/AuthStatus';
+import { CartBadge } from '@/features/cart/components/CartBadge';
 
 /** The shell of the public storefront. The full header and footer come with the home page. */
 export default function ShopLayout({ children }: { children: ReactNode }) {
@@ -11,7 +12,10 @@ export default function ShopLayout({ children }: { children: ReactNode }) {
           <Link href="/" className="font-heading text-2xl">
             Sathrang
           </Link>
-          <AuthStatus />
+          <div className="flex items-center gap-6">
+            <CartBadge />
+            <AuthStatus />
+          </div>
         </div>
       </header>
       {children}
