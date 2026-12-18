@@ -83,6 +83,8 @@ Sections:
 4. **Reviews:** average and count, list (paginated), "Write a review" form for logged-in customers.
 5. **Related products:** same category (from `GET /products?category=`, excluding this one).
 
+> **Built so far:** breadcrumb, gallery, summary with price, stock and variant picker (links, `?variant=<sku>`), description, origin, related products, metadata and JSON-LD. Add to cart, quantity, wishlist, rating and reviews are not built yet.
+
 Behaviour:
 
 - The first in-stock variant is selected by default; the price and stock badge follow the selection. The selected variant is kept in the URL (`?variant=<sku>`) so it can be shared.
