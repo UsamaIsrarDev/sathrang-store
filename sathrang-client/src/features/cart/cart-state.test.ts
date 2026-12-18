@@ -7,6 +7,7 @@ import {
   clampQuantity,
   lineProblem,
   maxQuantity,
+  mergeNoticeLines,
 } from './cart-state';
 import type { CartLine } from './types';
 
@@ -102,5 +103,30 @@ describe('cartErrorMessage', () => {
     expect(cartErrorMessage(new Error('secret detail'))).toBe(
       'Something went wrong. Please try again.',
     );
+  });
+});
+
+describe('mergeNoticeLines', () => {
+  const items = [
+    { variantId: 'v1', productTitle: 'White Sage Bundle', variantTitle: '50 g' },
+  ] as unknown as CartLine[];
+
+  it('says how many of a line were added when it was added in part', () => {
+    expect(mergeNoticeLines({ items, adjustments: [{ variantId: 'v1', requested: 5, added: 2 }] })).toEqual([
+      'White Sage Bundle (50 g): 2 of 5 added.',
+    ]);
+  });
+  it('says that a line could not be added at all', () => {
+    expect(mergeNoticeLines({ items, adjustments: [{ variantId: 'v1', requested: 3, added: 0 }] })).toEqual([
+      'White Sage Bundle (50 g): 3 could not be added.',
+    ]);
+  });
+  it('does not know the name of a line that is not in the cart, and still says so', () => {
+    expect(mergeNoticeLines({ items: [], adjustments: [{ variantId: 'gone', requested: 1, added: 0 }] })).toEqual([
+      'An item: 1 could not be added.',
+    ]);
+  });
+  it('has no lines when nothing was adjusted', () => {
+    expect(mergeNoticeLines({ items, adjustments: [] })).toEqual([]);
   });
 });

@@ -1,5 +1,5 @@
 import { ApiError } from '@/lib/api/api-error';
-import type { Cart, CartLine } from './types';
+import type { Cart, CartLine, MergeResult } from './types';
 
 /** The API shows stock up to this number; more is shown as this number. */
 export const STOCK_CAP = 10;
@@ -44,4 +44,18 @@ export function cartErrorMessage(error: unknown): string {
     if (typeof available === 'number') return `Only ${available} available.`;
   }
   return error.message;
+}
+
+/**
+ * One sentence for every line of the guest cart that the merge could not add in full.
+ * The name comes from the merged cart; a line that was added not at all may not be in it.
+ */
+export function mergeNoticeLines(result: Pick<MergeResult, 'items' | 'adjustments'>): string[] {
+  return result.adjustments.map((adjustment) => {
+    const line = result.items.find((item) => item.variantId === adjustment.variantId);
+    const name = line ? `${line.productTitle} (${line.variantTitle})` : 'An item';
+    return adjustment.added === 0
+      ? `${name}: ${adjustment.requested} could not be added.`
+      : `${name}: ${adjustment.added} of ${adjustment.requested} added.`;
+  });
 }
