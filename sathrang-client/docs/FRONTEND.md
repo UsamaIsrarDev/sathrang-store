@@ -2,7 +2,7 @@
 
 How `sathrang-client` renders pages, loads data, handles auth, cart and checkout. [sathrang-client/CLIENT.md](../CLIENT.md) lists the stack, routes and naming rules; this document explains **how the pieces work together** and why. Read it before adding a page or a feature.
 
-> **Status:** design. Built so far: the API client, login and register, the category listing (`/category/[slug]`), the product page (`/product/[slug]`), the cart and the checkout with Stripe (`/checkout`, `/checkout/processing`, `/checkout/success`). Sections are updated in the same pull request that changes the behaviour.
+> **Status:** design. Built so far: the API client, login and register, the category listing (`/category/[slug]`), the product page (`/product/[slug]`), the cart and the checkout with Stripe (`/checkout`, `/checkout/processing`, `/checkout/success`), and the account shell with the orders list and the order detail (`/account`, `/account/orders`, `/account/orders/[number]`). Sections are updated in the same pull request that changes the behaviour.
 
 Related: [API.md](../../sathrang-api/docs/API.md) (contract), [ARCHITECTURE.md](../../sathrang-api/docs/ARCHITECTURE.md) (system view), [UI_DESIGN.md](UI_DESIGN.md) (design system), [PAGES.md](PAGES.md) (page specs).
 
@@ -171,6 +171,16 @@ How it is built (`features/checkout/`, `features/orders/`):
 - **The result pages.** The browser coming back from Stripe proves nothing, so `/checkout/processing` asks the API every 2 seconds for up to 60 (`useOrderProgress`) and moves to `/checkout/success` when the status is `PAID` or later. A guest finds the order again with the number and the email, kept in session storage for the tab (`order-email.ts`).
 - **Stripe is loaded once** by `getStripe()` in `src/lib/stripe.ts`, only when the payment step mounts. Without `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` the step says that card payments are not set up.
 - **An expired order does not give the cart back.** The API cancels an order that is not paid in time and returns its stock, but the cart stays empty, so the customer adds the items again.
+
+How the account is built (`features/account/`, `features/orders/`):
+
+- **The guard is in the layout.** `useRequireUser` decides nothing while the session is restored, so a logged-in customer does not see the login page for a moment on reload. Staff may also open the account, because the API gives any logged-in user their own orders.
+- **The menu lists built pages only** (`ACCOUNT_LINKS`), so no link leads to a missing page. `isActiveLink` keeps Overview from being marked on the pages below it.
+- **The list lives in the address.** `?status=` and `?page=` are read by `parseOrdersParams`, which treats the address as untrusted input and falls back to the defaults. A new filter starts from page 1. While the next page loads the old rows stay, dimmed (`keepPreviousData`), instead of a spinner.
+- **One file for status words and colours** (`orders/status.ts`), used by the filter and the badge. The badge writes the status in words, so colour is never the only signal.
+- **Cache keys include the owner.** The list, the checkout read and the full order each have their own key under `['order', ownerId]`, so one person's order is never shown from another's cache. The full order has its own key because the checkout read holds less.
+- **Cancelling.** `POST /orders/:number/cancel` answers with the order as it is now, so the page shows it at once and the lists are marked old. `422` (the order moved on) reads the order again, and `409 PAYMENT_IN_PROGRESS` tells the customer that a payment is being taken. Cancelling an order that is already cancelled is a `200`, so a second click is harmless.
+- **`Modal`** is built on the browser's `<dialog>` with `showModal()`, which gives the focus trap, Escape, an inert page behind and the return of focus. The component adds the scroll lock, a click outside to close, and a lock that stops closing while something is being saved.
 
 ## 8. Forms
 
