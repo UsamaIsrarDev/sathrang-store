@@ -90,7 +90,7 @@ export const productKeys = {
 | Server data | React Query | Products, cart, orders |
 | URL state | Search params | Filters, sort, page, search text. Makes pages shareable and back/forward work |
 | Form state | React Hook Form | Checkout address, login |
-| UI state | Zustand (small stores) | Cart drawer open, mobile menu, toast queue |
+| UI state | `createStore` + `useSyncExternalStore` (`lib/store/create-store.ts`) | Cart drawer open, the merge notice. Mobile menu and toasts when they are built |
 | Auth state | In-memory module + React context | Access token, current user |
 
 Rules: never copy server data into Zustand. Never store the access token in `localStorage` or `sessionStorage`. If state can be a URL parameter, make it one.
@@ -121,7 +121,7 @@ sequenceDiagram
 - After login, the client calls `POST /cart/merge`, then deletes `cart_token` and refetches `["cart"]`.
 - **Optimistic updates** only for quantity changes and removals; roll back and show a toast on error. Adding an item is not optimistic because stock may reject it.
 - `available: false` on a line or `409 OUT_OF_STOCK` shows an inline warning on that line and disables checkout until fixed.
-- The cart drawer (Zustand `open` flag) and the `/cart` page use the same `useCart()` data.
+- The cart drawer (an `open` flag in `cart-ui.ts`) and the `/cart` page use the same `useCart()` data.
 
 How it is built (`features/cart/`):
 
@@ -188,6 +188,9 @@ How the account is built (`features/account/`, `features/orders/`, `features/add
 - **The profile reads `GET /me` itself.** The user kept for the session (`['auth','me']`) has no phone and no country, and after a login it only holds what the login answered. The profile has its own key `['profile', ownerId]`. After a save the API's answer replaces it, and the name is copied into the session user so the greeting changes at once. `toProfilePatch` sends only what changed and returns `null` for no change, because the API answers `422` to an empty body.
 - **Change password** is its own form. The API answers `422` on `currentPassword` for a wrong one (never `401`, which the client reads as an expired token) and on `newPassword` when it equals the current one; both show under their field. The route is limited to 5 a minute, so `429` shows how long to wait. On success the API logs the other devices out and starts a new session for this one, so the access token in memory stays.
 - **Log out of all devices** (`POST /auth/logout-all`) ends this session too. `useAuth` gives `signOut` and `signOutAll` the same ending (`endSession`: token cleared, user data removed, signed-out flag set), so the guard sends the customer home in both cases.
+- **The cart drawer and the merge notice live in the root layout** (`CartOverlays`, inside `QueryProvider`), so any page can open them. Whether the drawer is open and the notice lines are page state, not server data, so they sit in a store from `createStore` (read with `useSyncExternalStore`; the server and the first render see the start value). We did not add Zustand for two flags. `Drawer` is built on `<dialog>` like `Modal` (focus trap, Escape, inert page, focus back to the button). The drawer's code is loaded the first time it opens (`next/dynamic`), and stays in the page after that (`everOpened`) so closing it can return the focus.
+- **Add to cart opens the drawer after the cart is read again.** The hook-level `onSuccess` returns `invalidateQueries`, and TanStack waits for it before the call-level `onSuccess` that opens the drawer, so the new line is already in it.
+- **The merge notice** comes from `adjustments` of `POST /cart/merge` (`mergeNoticeLines`). The name of a line is taken from the merged cart; a line that was added not at all may not be there, and then the sentence says "An item". It stays until dismissed or until logout, because login redirects to another page first.
 - **The wishlist is one list read once.** `['wishlist', ownerId]` holds the saved products (at most 200, so there are no pages), and both the heart of the product page and the account page read it. `isSaved` answers from it. The heart is off until the list is known, so a click cannot save twice. `PUT` and `DELETE` are idempotent, so a repeated click is harmless. After a change the list is read again and the mutation stays busy until then, like the addresses. A visitor sees a link to `/login?next=/product/<slug>` instead of a button.
 - **Add to cart from the wishlist** reads the product (`GET /products/:slug`) when clicked, because the list has no variants. `cartPlan` adds at once only a product with one variant; with several it asks the customer to choose on the product page, and it never picks a size for them. The cart is marked stale like every other add.
 - **Delete is blocked in the interface first.** A default address with other addresses has a disabled Delete and the reason beside it. The API's `409 ADDRESS_IS_DEFAULT` and `ADDRESS_LIMIT_REACHED` still have sentences, for two tabs at once.

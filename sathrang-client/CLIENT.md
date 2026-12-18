@@ -11,7 +11,7 @@ Next.js + TypeScript frontend for the Sathrang store: the public storefront, the
 | Framework | Next.js (App Router), React, TypeScript (strict) |
 | Styling | Tailwind CSS with centralised design tokens |
 | Server data | TanStack React Query |
-| Client state | Zustand (cart drawer, UI only) |
+| Client state | A small store of our own (cart drawer, notices; UI only) |
 | Forms | React Hook Form + Zod |
 | HTTP | One typed fetch wrapper in `src/lib/api` |
 | Payments | `@stripe/stripe-js`, PayPal JS SDK |
