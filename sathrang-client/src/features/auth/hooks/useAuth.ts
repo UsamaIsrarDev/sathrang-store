@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/lib/api/api-error';
 import { refreshSession } from '@/lib/api/client';
 import { getAccessToken, setAccessToken } from '@/lib/api/session';
-import { authKeys, fetchMe, logout } from '../api';
+import { authKeys, fetchMe, logout, logoutAll } from '../api';
 
 /** Restores the session from the refresh cookie. A visitor gets `null`. */
 async function loadUser() {
@@ -21,17 +21,19 @@ export function useAuth() {
   const queryClient = useQueryClient();
   const me = useQuery({ queryKey: authKeys.me, queryFn: loadUser, staleTime: Infinity });
 
-  const signOut = useMutation({
-    mutationFn: logout,
-    onSuccess: () => {
-      setAccessToken(null);
-      // Drop everything that belonged to this user.
-      queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'auth' });
-      // Before the user is cleared, so a page that sees no user can read why.
-      queryClient.setQueryData(authKeys.signedOut, true);
-      queryClient.setQueryData(authKeys.me, null);
-    },
-  });
+  // The same end for both: this device is logged out, here and on every other one or not.
+  const endSession = () => {
+    setAccessToken(null);
+    // Drop everything that belonged to this user.
+    queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'auth' });
+    // Before the user is cleared, so a page that sees no user can read why.
+    queryClient.setQueryData(authKeys.signedOut, true);
+    queryClient.setQueryData(authKeys.me, null);
+  };
 
-  return { user: me.data ?? null, isLoading: me.isPending, signOut };
+  const signOut = useMutation({ mutationFn: logout, onSuccess: endSession });
+  /** Revokes every session of the user, so this device is logged out as well. */
+  const signOutAll = useMutation({ mutationFn: logoutAll, onSuccess: endSession });
+
+  return { user: me.data ?? null, isLoading: me.isPending, signOut, signOutAll };
 }
