@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { cartErrorMessage, clampQuantity, maxQuantity } from '../cart-state';
+import { openCartDrawer } from '../cart-ui';
 import { useCart } from './useCart';
 import { useCartMutations } from './useCartMutations';
 
@@ -19,12 +20,12 @@ export function useAddToCart(variant: Variant) {
     // Adding before the session is known could put the item in a guest cart.
     canAdd: variant.inStock && sessionReady,
     isAdding: add.isPending,
-    added: add.isSuccess,
     error: add.error ? cartErrorMessage(add.error) : null,
     setQuantity: (value: number) => {
       add.reset();
       setQuantityState(clampQuantity(value, max));
     },
-    submit: () => add.mutate({ variantId: variant.id, quantity }),
+    // The cart is read again before this runs, so the drawer opens with the new line in it.
+    submit: () => add.mutate({ variantId: variant.id, quantity }, { onSuccess: openCartDrawer }),
   };
 }

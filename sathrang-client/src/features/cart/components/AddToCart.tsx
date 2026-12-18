@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { Button } from '@/components/ui/Button';
 import { useAddToCart } from '../hooks/useAddToCart';
 import { QuantityStepper } from './QuantityStepper';
@@ -9,7 +8,7 @@ type Props = { variant: { id: string; inStock: boolean; stock: number } };
 
 /** Put `key={variant.id}` on it, so a new variant starts again at one. */
 export function AddToCart({ variant }: Props) {
-  const { quantity, max, canAdd, isAdding, added, error, setQuantity, submit } =
+  const { quantity, max, canAdd, isAdding, error, setQuantity, submit } =
     useAddToCart(variant);
 
   if (!variant.inStock) {
@@ -28,14 +27,6 @@ export function AddToCart({ variant }: Props) {
           Add to cart
         </Button>
       </div>
-      {added && (
-        <p role="status" className="text-sm text-success">
-          Added to your cart.{' '}
-          <Link href="/cart" className="underline">
-            View cart
-          </Link>
-        </p>
-      )}
       {error && (
         <p role="alert" className="text-sm text-danger">
           {error}
