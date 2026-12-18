@@ -1,6 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { dismissMergeNotice } from '@/features/cart/cart-ui';
 import { ApiError } from '@/lib/api/api-error';
 import { refreshSession } from '@/lib/api/client';
 import { getAccessToken, setAccessToken } from '@/lib/api/session';
@@ -28,6 +29,7 @@ export function useAuth() {
     queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'auth' });
     // Before the user is cleared, so a page that sees no user can read why.
     queryClient.setQueryData(authKeys.signedOut, true);
+    dismissMergeNotice();
     queryClient.setQueryData(authKeys.me, null);
   };
 

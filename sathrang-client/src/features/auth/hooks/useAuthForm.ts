@@ -8,6 +8,7 @@ import type { z } from 'zod';
 import { ApiError } from '@/lib/api/api-error';
 import { setAccessToken } from '@/lib/api/session';
 import { mergeGuestCart } from '@/features/cart/api';
+import { showMergeNotice } from '@/features/cart/cart-ui';
 import { authKeys, type AuthUser } from '../api';
 import { safeNext } from '../safe-next';
 
@@ -31,7 +32,8 @@ export function useAuthForm<T extends FieldValues>(
       await queryClient.cancelQueries({ queryKey: authKeys.me });
       setAccessToken(accessToken);
       // Before the cart is read as this user's. A failure keeps the token for the next try.
-      await mergeGuestCart().catch(() => undefined);
+      // What the merge could not add in full is shown to the customer after the redirect.
+      showMergeNotice(await mergeGuestCart().catch(() => null));
       queryClient.setQueryData(authKeys.signedOut, false);
       queryClient.setQueryData(authKeys.me, user);
       router.replace(next);

@@ -88,7 +88,7 @@ Sections:
 Behaviour:
 
 - The first in-stock variant is selected by default; the price and stock badge follow the selection. The selected variant is kept in the URL (`?variant=<sku>`) so it can be shared.
-- **Add to cart** is disabled for out-of-stock variants. On success the cart drawer opens. `409 OUT_OF_STOCK` shows the available quantity inline.
+- **Add to cart** is disabled for out-of-stock variants. On success the cart drawer opens (there is no separate "Added" line). `409 OUT_OF_STOCK` shows the available quantity inline.
 - The review form shows the API's `403` message ("Only customers who received this product can review it") and `409` (already reviewed) as inline alerts. After submitting, it says the review is waiting for approval.
 - Wishlist heart for a guest opens the login page with `next` set to this product.
 
@@ -116,7 +116,7 @@ Sections: list of `CartLine` (image, title, variant, unit price, `QuantitySteppe
 
 States: **empty cart** shows `EmptyState` with a Shop button. A line with `available: false` shows a warning and the Checkout button is disabled until the line is fixed or removed. The drawer shows the same data and is limited to the lines, subtotal and two buttons (View cart, Checkout).
 
-> **Built so far:** the `/cart` page (lines, quantity stepper, remove, subtotal, availability warnings, empty state, Checkout link), **Add to cart** on the product page, the cart link with a count in the shop header, and the guest cart merge after login or registration. The drawer and the merge notice (`adjustments`) are not built yet. Checkout leads to `/checkout` ([1.7](#17-checkout-checkout)).
+> **Built so far:** the `/cart` page (lines, quantity stepper, remove, subtotal, availability warnings, empty state, Checkout link), **Add to cart** on the product page, the cart link with a count in the shop header, and the guest cart merge after login or registration. **The cart drawer** opens after Add to cart (a panel at the right edge with the lines, the subtotal, View cart and Checkout; changes are made on the cart page, and Checkout is off with the same warning when a line cannot be bought). **The merge notice:** after login or registration, when the guest cart could not be added in full, a notice at the bottom of the page lists each item ("White Sage Bundle (50 g): 2 of 5 added.") and stays until it is dismissed, also after the redirect. Checkout leads to `/checkout` ([1.7](#17-checkout-checkout)).
 
 ### 1.7 Checkout `/checkout`
 
