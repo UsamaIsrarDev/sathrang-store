@@ -100,7 +100,7 @@ Copy `.env.example` to `.env.local`. Never commit `.env.local`.
 | `NEXT_PUBLIC_API_URL` | API base URL, normally `/api/v1` |
 | `NEXT_PUBLIC_SITE_URL` | Public site URL (metadata, sitemap) |
 | `IMAGE_HOSTNAME` | Host name that serves product images (the S3 bucket or its CDN), without `https://`. Without it `next/image` refuses every remote image, so product cards show no picture |
-| `NEXT_PUBLIC_STRIPE_PUBLIC_KEY` | Stripe publishable key |
+| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Stripe publishable key (`pk_test_...` in development). Without it the payment step says that card payments are not set up |
 | `NEXT_PUBLIC_PAYPAL_CLIENT_ID` | PayPal client id |
 
 Only `NEXT_PUBLIC_*` values reach the browser. Secret keys never belong here.
