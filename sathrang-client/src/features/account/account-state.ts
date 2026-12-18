@@ -3,6 +3,7 @@ export const ACCOUNT_LINKS = [
   { href: '/account', label: 'Overview' },
   { href: '/account/orders', label: 'Orders' },
   { href: '/account/addresses', label: 'Addresses' },
+  { href: '/account/wishlist', label: 'Wishlist' },
   { href: '/account/profile', label: 'Profile' },
 ] as const;
 

@@ -41,6 +41,9 @@ describe('ACCOUNT_LINKS', () => {
   it('lists the addresses page', () => {
     expect(ACCOUNT_LINKS.map((link) => link.href)).toContain('/account/addresses');
   });
+  it('lists the wishlist page', () => {
+    expect(ACCOUNT_LINKS.map((link) => link.href)).toContain('/account/wishlist');
+  });
   it('lists the profile page', () => {
     expect(ACCOUNT_LINKS.map((link) => link.href)).toContain('/account/profile');
   });
