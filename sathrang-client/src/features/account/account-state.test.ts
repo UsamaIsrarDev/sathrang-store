@@ -27,6 +27,9 @@ describe('isActiveLink', () => {
 });
 
 describe('ACCOUNT_LINKS', () => {
+  it('lists the orders page', () => {
+    expect(ACCOUNT_LINKS.map((link) => link.href)).toContain('/account/orders');
+  });
   it('only lists addresses inside the account', () => {
     expect(ACCOUNT_LINKS.every((link) => link.href.startsWith('/account'))).toBe(true);
   });
