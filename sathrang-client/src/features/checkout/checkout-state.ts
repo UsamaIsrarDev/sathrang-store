@@ -1,5 +1,6 @@
 import type { Address, OrderAddress } from '@/features/addresses/types';
 import type { AddressValues } from '@/features/addresses/schemas';
+import { countryName } from '@/lib/countries';
 import type { AddressChoice, CheckoutStep } from './types';
 
 /** The radio value of "Use a new address". An address id is a UUID, so it never clashes. */
@@ -72,7 +73,7 @@ export function toOrderAddress(values: AddressValues): OrderAddress {
   return address;
 }
 
-/** The lines of an address for a card or a summary, without empty ones. */
+/** The lines of an address for a card or a summary, without empty ones. The country is written out. */
 export function addressLines(address: Address | OrderAddress): string[] {
   const place = [address.postalCode, address.city].filter(Boolean).join(' ');
   return [
@@ -80,7 +81,7 @@ export function addressLines(address: Address | OrderAddress): string[] {
     address.line1,
     address.line2,
     [place, address.region].filter(Boolean).join(', '),
-    address.country,
+    countryName(address.country),
   ].filter((line): line is string => Boolean(line));
 }
 
