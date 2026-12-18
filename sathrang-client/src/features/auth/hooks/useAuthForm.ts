@@ -7,6 +7,7 @@ import { useForm, type DefaultValues, type FieldValues, type Path, type Resolver
 import type { z } from 'zod';
 import { ApiError } from '@/lib/api/api-error';
 import { setAccessToken } from '@/lib/api/session';
+import { mergeGuestCart } from '@/features/cart/api';
 import { authKeys, type AuthUser } from '../api';
 import { safeNext } from '../safe-next';
 
@@ -29,6 +30,8 @@ export function useAuthForm<T extends FieldValues>(
       const { user, accessToken } = await send(values);
       await queryClient.cancelQueries({ queryKey: authKeys.me });
       setAccessToken(accessToken);
+      // Before the cart is read as this user's. A failure keeps the token for the next try.
+      await mergeGuestCart().catch(() => undefined);
       queryClient.setQueryData(authKeys.me, user);
       router.replace(next);
     } catch (error) {

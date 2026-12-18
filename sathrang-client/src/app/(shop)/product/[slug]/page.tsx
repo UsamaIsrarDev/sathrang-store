@@ -7,6 +7,7 @@ import { Breadcrumb } from '@/features/catalog/components/Breadcrumb';
 import { ProductGallery } from '@/features/catalog/components/ProductGallery';
 import { ProductGrid } from '@/features/catalog/components/ProductGrid';
 import { VariantPicker } from '@/features/catalog/components/VariantPicker';
+import { AddToCart } from '@/features/cart/components/AddToCart';
 import { productJsonLd } from '@/features/catalog/product-json-ld';
 import { priceLabels } from '@/features/catalog/product-price';
 import type { RawSearchParams } from '@/features/catalog/list-params';
@@ -110,6 +111,10 @@ async function ProductContent({ params, searchParams }: Props) {
             {stockLabel(variant)}
           </p>
           <VariantPicker slug={product.slug} variants={product.variants} selected={variant} />
+          <AddToCart
+            key={variant.id}
+            variant={{ id: variant.id, inStock: variant.inStock, stock: variant.stock }}
+          />
 
           {product.description && (
             <p className="mt-4 max-w-prose whitespace-pre-line">{product.description}</p>
