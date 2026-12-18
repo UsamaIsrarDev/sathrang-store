@@ -1,4 +1,5 @@
 import type { OrderAddress } from '@/features/addresses/types';
+import type { CartLine } from '@/features/cart/types';
 
 /**
  * Where the order goes. A customer always sends a saved address (a new one is saved
@@ -17,3 +18,24 @@ export type CheckoutDraft = {
 };
 
 export type CheckoutStep = 'address' | 'review' | 'payment';
+
+export type CouponType = 'PERCENT' | 'FIXED';
+
+export type AppliedCoupon = {
+  code: string;
+  type: CouponType;
+  /** A percentage for `PERCENT`, cents for `FIXED`. */
+  value: number;
+};
+
+/** What `POST /checkout/quote` answers: the cart priced as an order would be. */
+export type Quote = {
+  items: CartLine[];
+  currency: string;
+  coupon: AppliedCoupon | null;
+  subtotalCents: number;
+  discountCents: number;
+  shippingCents: number;
+  taxCents: number;
+  totalCents: number;
+};
