@@ -32,6 +32,7 @@ export function useAuthForm<T extends FieldValues>(
       setAccessToken(accessToken);
       // Before the cart is read as this user's. A failure keeps the token for the next try.
       await mergeGuestCart().catch(() => undefined);
+      queryClient.setQueryData(authKeys.signedOut, false);
       queryClient.setQueryData(authKeys.me, user);
       router.replace(next);
     } catch (error) {

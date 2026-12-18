@@ -27,6 +27,8 @@ export function useAuth() {
       setAccessToken(null);
       // Drop everything that belonged to this user.
       queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'auth' });
+      // Before the user is cleared, so a page that sees no user can read why.
+      queryClient.setQueryData(authKeys.signedOut, true);
       queryClient.setQueryData(authKeys.me, null);
     },
   });
