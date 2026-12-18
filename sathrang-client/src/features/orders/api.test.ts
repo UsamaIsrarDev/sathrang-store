@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchOrder, fetchOrders, trackOrder } from './api';
+import { cancelOrder, fetchOrder, fetchOrderDetail, fetchOrders, orderKeys, trackOrder } from './api';
 
 const order = {
   number: 1042,
@@ -52,5 +52,32 @@ describe('fetchOrders', () => {
     );
     expect(result.data).toHaveLength(1);
     expect(result.meta.totalPages).toBe(2);
+  });
+});
+
+describe('order detail and cancel', () => {
+  it('reads the whole order by number', async () => {
+    const url = stubFetch();
+    await fetchOrderDetail(1042);
+    expect(url()).toBe('/api/v1/orders/1042');
+  });
+
+  it('cancels with a POST and no body, and gives back the order', async () => {
+    const mock = vi.fn(async () => new Response(JSON.stringify({ data: { ...order, status: 'CANCELLED' } }), { status: 200 }));
+    vi.stubGlobal('fetch', mock);
+
+    const result = await cancelOrder(1042);
+
+    const [url, init] = mock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('/api/v1/orders/1042/cancel');
+    expect(init.method).toBe('POST');
+    expect(init.body).toBeUndefined();
+    expect(result.status).toBe('CANCELLED');
+  });
+
+  it('keeps the detail, the progress read and the lists of one owner apart from another owner', () => {
+    expect(orderKeys.detail('u1', 7)).not.toEqual(orderKeys.progress('u1', 7));
+    expect(orderKeys.detail('u1', 7)).not.toEqual(orderKeys.detail('u2', 7));
+    expect(orderKeys.list('u1', { page: 1 }).slice(0, 3)).toEqual(orderKeys.lists('u1'));
   });
 });
