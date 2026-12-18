@@ -22,3 +22,14 @@ export type OrderProgress = {
   items: { productTitle: string; variantTitle: string; quantity: number }[];
   email?: string;
 };
+
+/** One row of `GET /orders`. */
+export type OrderSummary = {
+  number: number;
+  status: OrderStatus;
+  currency: string;
+  totalCents: number;
+  /** Units, not lines. */
+  itemCount: number;
+  placedAt: string;
+};
