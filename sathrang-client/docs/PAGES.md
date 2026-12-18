@@ -142,7 +142,7 @@ States: empty cart redirects to `/cart`. `EMPTY_CART`, `OUT_OF_STOCK`, `INVALID_
 
 Processing polls `GET /orders/:number` every 2 s for up to 60 s. `PAID` goes to success. After 60 s it shows "We are confirming your payment. You will get an email, or check My orders." Success shows order number, summary, and links to the order and to continue shopping. Both pages are `noindex` and refuse to render for another user's order (the API returns `404` or `403`).
 
-> **Built so far:** both pages. A customer reads the order with `GET /orders/:number`. A guest cannot (that route needs a login), so the guest uses `GET /track-order` with the order number and the email, which is kept for the tab in session storage because Stripe sends the browser back with the number only. On another device a guest sees a message and waits for the email. The success page sends an unpaid order back to the processing page. The links to `/account/orders` and `/account/orders/[number]` lead to pages that are not built yet.
+> **Built so far:** both pages. A customer reads the order with `GET /orders/:number`. A guest cannot (that route needs a login), so the guest uses `GET /track-order` with the order number and the email, which is kept for the tab in session storage because Stripe sends the browser back with the number only. On another device a guest sees a message and waits for the email. The success page sends an unpaid order back to the processing page. The links to `/account/orders` and `/account/orders/[number]` lead to the account pages (section 3).
 
 ### 1.9 Blog `/blog` and `/blog/[slug]`
 
@@ -182,7 +182,7 @@ All four are `noindex`. A logged-in user opening them is redirected to `/account
 
 ## 3. Customer account (`/account/*`, Customer)
 
-Shared layout: sidebar on desktop, tabs on mobile (Overview, Orders, Addresses, Wishlist, Reviews, Profile). All pages are client-rendered and `noindex`.
+Shared layout: sidebar on desktop, a row of links above the page on a phone (Overview, Orders, Addresses, Wishlist, Reviews, Profile). All pages are client-rendered and `noindex`.
 
 | Route | Content | API |
 | --- | --- | --- |
@@ -194,7 +194,9 @@ Shared layout: sidebar on desktop, tabs on mobile (Overview, Orders, Addresses, 
 | `/account/reviews` | The customer's reviews with edit and delete; edited review returns to moderation | see gap G1 |
 | `/account/profile` | Edit name, phone, country; change password; log out of all devices | `PATCH /me`, `POST /auth/change-password`, `POST /auth/logout-all` |
 
-States: no orders shows "You have not ordered yet" with a Shop button. Deleting an address that is the default asks the user to pick a new default first.
+States: no orders shows "No orders yet" with a Start shopping link. Deleting an address that is the default asks the user to pick a new default first.
+
+> **Built so far:** the shell, the overview, the orders list and the order detail. The shell guards every account page in its layout: nothing is decided until the session is restored, then a visitor goes to `/login?next=...` and comes back after logging in. The menu lists only pages that exist, and a link is added when its page is built. `/account` shows only a greeting for now (the latest orders and the default address come later). **Orders:** `?status=` and `?page=` are in the address, so back, refresh and a shared link work, and a wrong value falls back to all orders on page 1. Page and status words come from one file (`orders/status.ts`). The list has two empty states, none at all and none for the chosen status. **Order detail:** a number that cannot be an order number, or an order that is not the customer's, shows "We could not find that order" (the API answers `404` for both). The status timeline shows the whole road for an open order and only what happened for a cancelled or refunded one. The billing address appears only when it differs from the shipping address. **Cancel order** shows while the API says `cancellable` and asks in a `Modal` that names the order. A cancelled order does not give the cart back, so the customer adds the items again. Addresses, wishlist, reviews and profile are not built yet.
 
 ---
 
