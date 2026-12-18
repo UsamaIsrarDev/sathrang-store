@@ -21,4 +21,5 @@ export const login = (body: LoginValues) => api<AuthResult>('/auth/login', { met
 export const register = (body: RegisterValues) =>
   api<AuthResult>('/auth/register', { method: 'POST', body });
 export const logout = () => api<void>('/auth/logout', { method: 'POST' });
+export const logoutAll = () => api<void>('/auth/logout-all', { method: 'POST' });
 export const fetchMe = () => api<AuthUser>('/me');
