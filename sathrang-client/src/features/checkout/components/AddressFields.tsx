@@ -1,37 +1,42 @@
-import type { FieldErrors, UseFormRegister } from 'react-hook-form';
+import type { UseFormRegisterReturn } from 'react-hook-form';
 import { Input } from '@/components/ui/Input';
-import type { AddressStepValues } from '../schemas';
+import type { AddressValues } from '@/features/addresses/schemas';
+
+export type AddressFieldName = keyof AddressValues | 'email';
 
 type Props = {
-  register: UseFormRegister<AddressStepValues>;
-  errors: FieldErrors<AddressStepValues>;
+  /** Registers one field of the form. The delivery and the billing address use the same fields. */
+  field: (name: keyof AddressValues) => UseFormRegisterReturn;
+  errors: Partial<Record<AddressFieldName, { message?: string }>>;
   /** A guest also gives an email, for the confirmation and the tracking page. */
-  withEmail: boolean;
+  email?: UseFormRegisterReturn;
+  /** Tells the browser which address it is filling in. */
+  section?: 'shipping' | 'billing';
 };
 
-export function AddressFields({ register, errors, withEmail }: Props) {
+export function AddressFields({ field, errors, email, section = 'shipping' }: Props) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      {withEmail && (
+      {email && (
         <div className="sm:col-span-2">
-          <Input label="Email" type="email" autoComplete="email" error={errors.email?.message} {...register('email')} />
+          <Input label="Email" type="email" autoComplete="email" error={errors.email?.message} {...email} />
         </div>
       )}
       <div className="sm:col-span-2">
-        <Input label="Full name" autoComplete="shipping name" error={errors.fullName?.message} {...register('fullName')} />
+        <Input label="Full name" autoComplete={`${section} name`} error={errors.fullName?.message} {...field('fullName')} />
       </div>
       <div className="sm:col-span-2">
-        <Input label="Address" autoComplete="shipping address-line1" error={errors.line1?.message} {...register('line1')} />
+        <Input label="Address" autoComplete={`${section} address-line1`} error={errors.line1?.message} {...field('line1')} />
       </div>
       <div className="sm:col-span-2">
-        <Input label="Apartment, suite (optional)" autoComplete="shipping address-line2" error={errors.line2?.message} {...register('line2')} />
+        <Input label="Apartment, suite (optional)" autoComplete={`${section} address-line2`} error={errors.line2?.message} {...field('line2')} />
       </div>
-      <Input label="City" autoComplete="shipping address-level2" error={errors.city?.message} {...register('city')} />
-      <Input label="Region or state (optional)" autoComplete="shipping address-level1" error={errors.region?.message} {...register('region')} />
-      <Input label="Postal code" autoComplete="shipping postal-code" error={errors.postalCode?.message} {...register('postalCode')} />
-      <Input label="Country code (for example IT)" autoComplete="shipping country" maxLength={2} error={errors.country?.message} {...register('country')} />
+      <Input label="City" autoComplete={`${section} address-level2`} error={errors.city?.message} {...field('city')} />
+      <Input label="Region or state (optional)" autoComplete={`${section} address-level1`} error={errors.region?.message} {...field('region')} />
+      <Input label="Postal code" autoComplete={`${section} postal-code`} error={errors.postalCode?.message} {...field('postalCode')} />
+      <Input label="Country code (for example IT)" autoComplete={`${section} country`} maxLength={2} error={errors.country?.message} {...field('country')} />
       <div className="sm:col-span-2">
-        <Input label="Phone (optional)" type="tel" autoComplete="shipping tel" error={errors.phone?.message} {...register('phone')} />
+        <Input label="Phone (optional)" type="tel" autoComplete={`${section} tel`} error={errors.phone?.message} {...field('phone')} />
       </div>
     </div>
   );
