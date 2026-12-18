@@ -116,7 +116,7 @@ Sections: list of `CartLine` (image, title, variant, unit price, `QuantitySteppe
 
 States: **empty cart** shows `EmptyState` with a Shop button. A line with `available: false` shows a warning and the Checkout button is disabled until the line is fixed or removed. The drawer shows the same data and is limited to the lines, subtotal and two buttons (View cart, Checkout).
 
-> **Built so far:** the `/cart` page (lines, quantity stepper, remove, subtotal, availability warnings, empty state, Checkout link), **Add to cart** on the product page, the cart link with a count in the shop header, and the guest cart merge after login or registration. The drawer and the merge notice (`adjustments`) are not built yet. Checkout leads to `/checkout`, which does not exist yet.
+> **Built so far:** the `/cart` page (lines, quantity stepper, remove, subtotal, availability warnings, empty state, Checkout link), **Add to cart** on the product page, the cart link with a count in the shop header, and the guest cart merge after login or registration. The drawer and the merge notice (`adjustments`) are not built yet. Checkout leads to `/checkout` ([1.7](#17-checkout-checkout)).
 
 ### 1.7 Checkout `/checkout`
 
@@ -124,21 +124,25 @@ States: **empty cart** shows `EmptyState` with a Shop button. A line with `avail
 | --- | --- |
 | Access | Public (guest token) or Customer |
 | Rendering | Client, `noindex`, no server caching |
-| API | `GET /cart`, `GET /me/addresses`, `POST /me/addresses`, `POST /coupons/validate`, `POST /checkout/quote`, `POST /checkout` |
+| API | `GET /cart`, `GET /me/addresses`, `POST /me/addresses`, `POST /checkout/quote`, `POST /checkout` |
 
 Three steps with an order summary beside them (below on mobile). Flow and rules are in [FRONTEND.md](FRONTEND.md#7-checkout-flow).
 
 | Step | Content |
 | --- | --- |
 | 1. Address | Saved addresses as selectable cards, "Add new address" form (fields from API address body), shipping and billing the same by default, optional order note |
-| 2. Review | Lines, coupon field with Apply button (`/coupons/validate`), shipping, discount, tax, total (all from `/checkout/quote`) |
-| 3. Payment | Choose Stripe card or PayPal, **Place order** (`POST /checkout`), then the provider UI |
+| 2. Review | Lines, coupon field with Apply button, shipping, discount, tax, total (all from `/checkout/quote`; a code is checked with the same call, so there is no separate validate request) |
+| 3. Payment | Stripe Payment Element and a **Pay** button with the total. Pressing it places the order (`POST /checkout`) and confirms the payment. PayPal is added later |
 
 States: empty cart redirects to `/cart`. `EMPTY_CART`, `OUT_OF_STOCK`, `INVALID_COUPON`, `COUPON_EXPIRED` and `PAYMENT_FAILED` each show an inline message at the relevant step.
+
+> **Built so far:** all three steps with Stripe, and the order summary beside every step. Not built yet: PayPal, a billing address different from the shipping address (the order is billed to the shipping address).
 
 ### 1.8 Checkout processing `/checkout/processing?order=<number>` and success `/checkout/success?order=<number>`
 
 Processing polls `GET /orders/:number` every 2 s for up to 60 s. `PAID` goes to success. After 60 s it shows "We are confirming your payment. You will get an email, or check My orders." Success shows order number, summary, and links to the order and to continue shopping. Both pages are `noindex` and refuse to render for another user's order (the API returns `404` or `403`).
+
+> **Built so far:** both pages. A customer reads the order with `GET /orders/:number`. A guest cannot (that route needs a login), so the guest uses `GET /track-order` with the order number and the email, which is kept for the tab in session storage because Stripe sends the browser back with the number only. On another device a guest sees a message and waits for the email. The success page sends an unpaid order back to the processing page. The links to `/account/orders` and `/account/orders/[number]` lead to pages that are not built yet.
 
 ### 1.9 Blog `/blog` and `/blog/[slug]`
 
