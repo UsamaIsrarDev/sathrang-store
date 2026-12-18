@@ -4,7 +4,8 @@ import { Button } from '@/components/ui/Button';
 import { useCheckout } from '../hooks/useCheckout';
 import { AddressStep } from './AddressStep';
 import { CheckoutSteps } from './CheckoutSteps';
-import { ShippingSummary } from './ShippingSummary';
+import { OrderSummary } from './OrderSummary';
+import { ReviewStep } from './ReviewStep';
 
 export function CheckoutView() {
   const checkout = useCheckout();
@@ -28,7 +29,7 @@ export function CheckoutView() {
     );
   }
 
-  if (checkout.redirecting) {
+  if (checkout.redirecting || !checkout.currency) {
     return (
       <p role="status" className="text-muted">
         Taking you back to your cart…
@@ -39,10 +40,39 @@ export function CheckoutView() {
   return (
     <>
       <CheckoutSteps current={checkout.step} />
-      {checkout.step === 'address' && <AddressStep onContinue={checkout.completeAddress} />}
-      {checkout.step === 'review' && checkout.draft && (
-        <ShippingSummary draft={checkout.draft} onEdit={checkout.editAddress} />
-      )}
+      <div className="grid gap-8 lg:grid-cols-[1fr_22rem]">
+        <div>
+          {checkout.step === 'address' && <AddressStep onContinue={checkout.completeAddress} />}
+          {checkout.step === 'review' && checkout.draft && (
+            <ReviewStep
+              draft={checkout.draft}
+              quote={checkout.quote}
+              currency={checkout.currency}
+              updating={checkout.quoteUpdating}
+              couponCode={checkout.couponCode}
+              onEditAddress={checkout.editAddress}
+              onApplyCoupon={checkout.applyCoupon}
+              onRemoveCoupon={checkout.removeCoupon}
+              onContinue={checkout.continueToPayment}
+            />
+          )}
+          {checkout.step === 'payment' && (
+            <div className="space-y-4">
+              <p className="text-muted">The payment step comes next.</p>
+              <Button type="button" onClick={checkout.backToReview}>
+                Back to review
+              </Button>
+            </div>
+          )}
+        </div>
+        <OrderSummary
+          quote={checkout.quote}
+          isLoading={checkout.quoteLoading}
+          isUpdating={checkout.quoteUpdating}
+          error={checkout.quoteError}
+          onRetry={checkout.retryQuote}
+        />
+      </div>
     </>
   );
 }
