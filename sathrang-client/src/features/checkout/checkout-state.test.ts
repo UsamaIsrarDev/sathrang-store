@@ -1,0 +1,123 @@
+import { describe, expect, it } from 'vitest';
+import type { Address } from '@/features/addresses/types';
+import type { AddressValues } from '@/features/addresses/schemas';
+import {
+  addressLines,
+  cleanNote,
+  initialSelection,
+  NEW_ADDRESS,
+  resolveSelection,
+  toOrderAddress,
+} from './checkout-state';
+
+const address = (patch: Partial<Address> = {}): Address => ({
+  id: 'a1',
+  label: null,
+  fullName: 'Anna Rossi',
+  phone: null,
+  line1: 'Via Roma 1',
+  line2: null,
+  city: 'Papozze',
+  region: 'RO',
+  postalCode: '45010',
+  country: 'IT',
+  isDefaultShipping: false,
+  isDefaultBilling: false,
+  ...patch,
+});
+
+const values = (patch: Partial<AddressValues> = {}): AddressValues => ({
+  fullName: ' Anna Rossi ',
+  phone: '',
+  line1: 'Via Roma 1',
+  line2: '',
+  city: 'Papozze',
+  region: '',
+  postalCode: '45010',
+  country: 'it',
+  ...patch,
+});
+
+describe('initialSelection', () => {
+  it('picks the default shipping address', () => {
+    const list = [address({ id: 'a1' }), address({ id: 'a2', isDefaultShipping: true })];
+    expect(initialSelection(list)).toBe('a2');
+  });
+  it('falls back to the first address when none is the default', () => {
+    expect(initialSelection([address({ id: 'a1' }), address({ id: 'a2' })])).toBe('a1');
+  });
+  it('asks for a new address when none is saved', () => {
+    expect(initialSelection([])).toBe(NEW_ADDRESS);
+  });
+});
+
+describe('resolveSelection', () => {
+  const list = [address({ id: 'a1', isDefaultShipping: true }), address({ id: 'a2' })];
+  it('keeps a saved address that still exists', () => {
+    expect(resolveSelection('a2', list)).toBe('a2');
+  });
+  it('keeps "new address"', () => {
+    expect(resolveSelection(NEW_ADDRESS, list)).toBe(NEW_ADDRESS);
+  });
+  it('uses the first choice before the customer picked anything', () => {
+    expect(resolveSelection(null, list)).toBe('a1');
+  });
+  it('does not keep an id that is gone', () => {
+    expect(resolveSelection('deleted', list)).toBe('a1');
+  });
+});
+
+describe('toOrderAddress', () => {
+  it('trims, and writes the country in capitals', () => {
+    expect(toOrderAddress(values())).toEqual({
+      fullName: 'Anna Rossi',
+      line1: 'Via Roma 1',
+      city: 'Papozze',
+      postalCode: '45010',
+      country: 'IT',
+    });
+  });
+  it('leaves out blank optional fields, because the API refuses empty strings', () => {
+    const body = toOrderAddress(values({ phone: '  ', line2: '', region: '' }));
+    expect(body).not.toHaveProperty('phone');
+    expect(body).not.toHaveProperty('line2');
+    expect(body).not.toHaveProperty('region');
+  });
+  it('keeps optional fields that were filled in', () => {
+    const body = toOrderAddress(values({ phone: '+39 333 1234567', line2: 'Floor 2', region: 'RO' }));
+    expect(body).toMatchObject({ phone: '+39 333 1234567', line2: 'Floor 2', region: 'RO' });
+  });
+  it('never sends a label or default flags: the order address has none', () => {
+    const body = toOrderAddress(values());
+    expect(Object.keys(body).sort()).toEqual(['city', 'country', 'fullName', 'line1', 'postalCode']);
+  });
+});
+
+describe('addressLines', () => {
+  it('lists the name, street, place and country', () => {
+    expect(addressLines(address())).toEqual([
+      'Anna Rossi',
+      'Via Roma 1',
+      '45010 Papozze, RO',
+      'IT',
+    ]);
+  });
+  it('includes the second line and skips a missing region', () => {
+    expect(addressLines(address({ line2: 'Floor 2', region: null }))).toEqual([
+      'Anna Rossi',
+      'Via Roma 1',
+      'Floor 2',
+      '45010 Papozze',
+      'IT',
+    ]);
+  });
+});
+
+describe('cleanNote', () => {
+  it('treats a blank note as no note', () => {
+    expect(cleanNote('   ')).toBeUndefined();
+  });
+  it('trims a real note', () => {
+    expect(cleanNote('  Ring the bell ')).toBe('Ring the bell');
+  });
+});
