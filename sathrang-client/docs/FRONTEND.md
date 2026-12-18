@@ -2,7 +2,7 @@
 
 How `sathrang-client` renders pages, loads data, handles auth, cart and checkout. [sathrang-client/CLIENT.md](../CLIENT.md) lists the stack, routes and naming rules; this document explains **how the pieces work together** and why. Read it before adding a page or a feature.
 
-> **Status:** design. Built so far: the API client, login and register, the category listing (`/category/[slug]`), the product page (`/product/[slug]`), the cart and the checkout with Stripe (`/checkout`, `/checkout/processing`, `/checkout/success`), and the account shell with the orders list and the order detail (`/account`, `/account/orders`, `/account/orders/[number]`). Sections are updated in the same pull request that changes the behaviour.
+> **Status:** design. Built so far: the API client, login and register, the category listing (`/category/[slug]`), the product page (`/product/[slug]`), the cart and the checkout with Stripe (`/checkout`, `/checkout/processing`, `/checkout/success`), and the account shell with the orders list, the order detail and the addresses (`/account`, `/account/orders`, `/account/orders/[number]`, `/account/addresses`). Sections are updated in the same pull request that changes the behaviour.
 
 Related: [API.md](../../sathrang-api/docs/API.md) (contract), [ARCHITECTURE.md](../../sathrang-api/docs/ARCHITECTURE.md) (system view), [UI_DESIGN.md](UI_DESIGN.md) (design system), [PAGES.md](PAGES.md) (page specs).
 
@@ -172,7 +172,7 @@ How it is built (`features/checkout/`, `features/orders/`):
 - **Stripe is loaded once** by `getStripe()` in `src/lib/stripe.ts`, only when the payment step mounts. Without `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` the step says that card payments are not set up.
 - **An expired order does not give the cart back.** The API cancels an order that is not paid in time and returns its stock, but the cart stays empty, so the customer adds the items again.
 
-How the account is built (`features/account/`, `features/orders/`):
+How the account is built (`features/account/`, `features/orders/`, `features/addresses/`):
 
 - **The guard is in the layout.** `useRequireUser` decides nothing while the session is restored, so a logged-in customer does not see the login page for a moment on reload. Staff may also open the account, because the API gives any logged-in user their own orders.
 - **The menu lists built pages only** (`ACCOUNT_LINKS`), so no link leads to a missing page. `isActiveLink` keeps Overview from being marked on the pages below it.
@@ -180,7 +180,10 @@ How the account is built (`features/account/`, `features/orders/`):
 - **One file for status words and colours** (`orders/status.ts`), used by the filter and the badge. The badge writes the status in words, so colour is never the only signal.
 - **Cache keys include the owner.** The list, the checkout read and the full order each have their own key under `['order', ownerId]`, so one person's order is never shown from another's cache. The full order has its own key because the checkout read holds less.
 - **Cancelling.** `POST /orders/:number/cancel` answers with the order as it is now, so the page shows it at once and the lists are marked old. `422` (the order moved on) reads the order again, and `409 PAYMENT_IN_PROGRESS` tells the customer that a payment is being taken. Cancelling an order that is already cancelled is a `200`, so a second click is harmless.
-- **`Modal`** is built on the browser's `<dialog>` with `showModal()`, which gives the focus trap, Escape, an inert page behind and the return of focus. The component adds the scroll lock, a click outside to close, and a lock that stops closing while something is being saved.
+- **`Modal`** is built on the browser's `<dialog>` with `showModal()`, which gives the focus trap, Escape, an inert page behind and the return of focus. The component adds the scroll lock, a click outside to close, and a lock that stops closing while something is being saved. A `size` option makes it wider for a form, and a dialog taller than the screen scrolls inside itself, so the buttons of a form stay reachable on a phone.
+- **Addresses are one form, sent two ways.** `toCreateBody` leaves out what is blank; `toUpdateBody` sends `null` for it, which clears it. A default flag goes out only when it is newly ticked, because the API answers `422` to `false` on the current default. A disabled checkbox gives no value in React Hook Form, so the schema allows a missing flag.
+- **After an address change the list is read again** (`invalidateQueries` is returned, so the mutation stays busy until it is done), because a default moves from one address to another and the old flag must not stay next to an enabled button. The same key feeds the checkout address step. A `404` (deleted elsewhere) also refreshes the list.
+- **Delete is blocked in the interface first.** A default address with other addresses has a disabled Delete and the reason beside it. The API's `409 ADDRESS_IS_DEFAULT` and `ADDRESS_LIMIT_REACHED` still have sentences, for two tabs at once.
 
 ## 8. Forms
 
