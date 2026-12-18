@@ -12,6 +12,9 @@ export function AuthStatus() {
   return (
     <p>
       Signed in as {user.firstName}.{' '}
+      <Link href="/account" className="text-primary underline">
+        My account
+      </Link>{' '}
       <button type="button" onClick={() => signOut.mutate()} className="text-primary underline">
         Log out
       </button>
