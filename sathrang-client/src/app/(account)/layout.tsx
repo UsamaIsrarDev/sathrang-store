@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { SiteHeader } from '@/components/layout/SiteHeader';
 import { AccountShell } from '@/features/account/components/AccountShell';
 
@@ -10,7 +10,17 @@ export default function AccountLayout({ children }: { children: ReactNode }) {
   return (
     <>
       <SiteHeader />
-      <AccountShell>{children}</AccountShell>
+      {/* The shell reads the address (usePathname), which a page like /account/orders/[number]
+          only knows at request time. The fallback is the shell's own loading line, so nothing jumps. */}
+      <Suspense
+        fallback={
+          <p role="status" className="mx-auto max-w-7xl px-4 py-8 text-muted">
+            Loading your account…
+          </p>
+        }
+      >
+        <AccountShell>{children}</AccountShell>
+      </Suspense>
     </>
   );
 }
