@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import type { ComponentProps } from 'react';
 import { useForm, type Path, type Resolver } from 'react-hook-form';
 import { Button } from '@/components/ui/Button';
+import { CountrySelect } from '@/components/ui/CountrySelect';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { ApiError } from '@/lib/api/api-error';
@@ -94,10 +95,10 @@ function AddressForm({ address, isFirst, onClose }: Omit<Props, 'open'>) {
           error={errors.postalCode?.message}
           {...register('postalCode')}
         />
-        <Input
-          label="Country code (for example IT)"
+        <CountrySelect
+          label="Country"
+          placeholder="Select a country"
           autoComplete="country"
-          maxLength={2}
           error={errors.country?.message}
           {...register('country')}
         />

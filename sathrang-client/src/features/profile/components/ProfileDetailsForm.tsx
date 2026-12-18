@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm, type Path, type Resolver } from 'react-hook-form';
 import { Button } from '@/components/ui/Button';
+import { CountrySelect } from '@/components/ui/CountrySelect';
 import { Input } from '@/components/ui/Input';
 import { ApiError } from '@/lib/api/api-error';
 import { useUpdateProfile } from '../hooks/useProfile';
@@ -72,10 +73,10 @@ export function ProfileDetailsForm({ profile }: { profile: Profile }) {
             error={errors.phone?.message}
             {...register('phone')}
           />
-          <Input
-            label="Country (optional, for example IT)"
+          <CountrySelect
+            label="Country (optional)"
+            placeholder="No country"
             autoComplete="country"
-            maxLength={2}
             error={errors.country?.message}
             {...register('country')}
           />
