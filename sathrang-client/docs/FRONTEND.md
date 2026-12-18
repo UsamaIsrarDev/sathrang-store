@@ -2,7 +2,7 @@
 
 How `sathrang-client` renders pages, loads data, handles auth, cart and checkout. [sathrang-client/CLIENT.md](../CLIENT.md) lists the stack, routes and naming rules; this document explains **how the pieces work together** and why. Read it before adding a page or a feature.
 
-> **Status:** design. Built so far: the API client, login and register, and the category listing (`/category/[slug]`). Sections are updated in the same pull request that changes the behaviour.
+> **Status:** design. Built so far: the API client, login and register, the category listing (`/category/[slug]`) and the product page (`/product/[slug]`). Sections are updated in the same pull request that changes the behaviour.
 
 Related: [API.md](../../sathrang-api/docs/API.md) (contract), [ARCHITECTURE.md](../../sathrang-api/docs/ARCHITECTURE.md) (system view), [UI_DESIGN.md](UI_DESIGN.md) (design system), [PAGES.md](PAGES.md) (page specs).
 
@@ -20,7 +20,7 @@ Related: [API.md](../../sathrang-api/docs/API.md) (contract), [ARCHITECTURE.md](
 | --- | --- | --- | --- |
 | `/` | Server Component | `/banners`, `/categories`, `/brands`, `/products?isFeatured=true`, `/products?isNew=true` | Revalidate every 5 minutes |
 | `/category/[slug]`, `/brand/[slug]` | Server Component for the shell and first page of results; filters are client components that update the URL | `/categories/:slug`, `/products?...` | Revalidate every 1 minute |
-| `/product/[slug]` | Server Component for content and metadata; variant picker, add-to-cart and reviews are client components | `/products/:slug`, `/products/:slug/reviews` | Revalidate every 1 minute |
+| `/product/[slug]` | Server Component for content and metadata; the gallery, add-to-cart and reviews are client components; the variant picker is a set of links | `/products/:slug`, `/products/:slug/reviews` | Revalidate every 1 minute |
 | `/search` | Client-driven, `noindex` | `/products?search=`, `/search/suggest` | React Query |
 | `/blog`, `/blog/[slug]` | Server Component | content endpoints | Revalidate every 10 minutes |
 | `/about`, `/contact` | Static | none (form posts to the API) | Build time |

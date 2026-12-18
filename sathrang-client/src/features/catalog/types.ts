@@ -28,3 +28,24 @@ export type CategoryDetail = CategorySummary & {
   breadcrumb: { name: string; slug: string }[];
   children: CategorySummary[];
 };
+
+export type ProductImage = { url: string; alt: string | null; position: number };
+
+export type ProductVariant = {
+  id: string;
+  sku: string;
+  title: string;
+  priceCents: number;
+  compareAtCents: number | null;
+  currency: string;
+  inStock: boolean;
+  /** Capped by the API: 10 means "10 or more". */
+  stock: number;
+};
+
+export type ProductDetail = ProductListItem & {
+  description: string | null;
+  origin: string | null;
+  images: ProductImage[];
+  variants: ProductVariant[];
+};

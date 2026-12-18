@@ -12,6 +12,8 @@ const cormorant = Cormorant_Garamond({
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 
 export const metadata: Metadata = {
+  // Makes canonical and Open Graph addresses absolute.
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'),
   title: { default: 'Sathrang', template: '%s | Sathrang' },
   description: 'Incense, minerals and wellness products.',
 };
