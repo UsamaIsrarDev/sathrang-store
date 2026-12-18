@@ -5,6 +5,7 @@ import { useCheckout } from '../hooks/useCheckout';
 import { AddressStep } from './AddressStep';
 import { CheckoutSteps } from './CheckoutSteps';
 import { OrderSummary } from './OrderSummary';
+import { PaymentStep } from './PaymentStep';
 import { ReviewStep } from './ReviewStep';
 
 export function CheckoutView() {
@@ -56,13 +57,15 @@ export function CheckoutView() {
               onContinue={checkout.continueToPayment}
             />
           )}
-          {checkout.step === 'payment' && (
-            <div className="space-y-4">
-              <p className="text-muted">The payment step comes next.</p>
-              <Button type="button" onClick={checkout.backToReview}>
-                Back to review
-              </Button>
-            </div>
+          {checkout.step === 'payment' && checkout.draft && (
+            <PaymentStep
+              draft={checkout.draft}
+              quote={checkout.quote}
+              couponCode={checkout.couponCode}
+              placed={checkout.placed}
+              onPlaced={checkout.onOrderPlaced}
+              onBack={checkout.backToReview}
+            />
           )}
         </div>
         <OrderSummary
