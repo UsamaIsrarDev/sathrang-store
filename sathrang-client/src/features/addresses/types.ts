@@ -31,6 +31,19 @@ export type OrderAddress = {
   region?: string;
 };
 
+/**
+ * The body of `PATCH /me/addresses/:id`: only what changes. `label`, `phone`, `line2` and
+ * `region` are `null` to clear them.
+ */
+export type AddressPatch = Partial<
+  Omit<AddressInput, 'label' | 'phone' | 'line2' | 'region'> & {
+    label: string | null;
+    phone: string | null;
+    line2: string | null;
+    region: string | null;
+  }
+>;
+
 /** The body of `POST /me/addresses`. */
 export type AddressInput = OrderAddress & {
   label?: string;
