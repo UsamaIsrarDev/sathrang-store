@@ -83,7 +83,7 @@ Sections:
 4. **Reviews:** average and count, list (paginated), "Write a review" form for logged-in customers.
 5. **Related products:** same category (from `GET /products?category=`, excluding this one).
 
-> **Built so far:** breadcrumb, gallery, summary with price, stock and variant picker (links, `?variant=<sku>`), description, origin, related products, metadata and JSON-LD. Add to cart, quantity, wishlist, rating and reviews are not built yet.
+> **Built so far:** breadcrumb, gallery, summary with price, stock and variant picker (links, `?variant=<sku>`), description, origin, related products, metadata and JSON-LD. Add to cart with a quantity stepper is built (see [1.6](#16-cart-cart-and-cart-drawer)). Wishlist, rating and reviews are not built yet.
 
 Behaviour:
 
@@ -115,6 +115,8 @@ The header search box shows suggestions after 2 characters (debounced 250 ms, up
 Sections: list of `CartLine` (image, title, variant, unit price, `QuantityStepper`, line total, remove), subtotal, note that shipping and tax are calculated at checkout, **Checkout** button, continue shopping link.
 
 States: **empty cart** shows `EmptyState` with a Shop button. A line with `available: false` shows a warning and the Checkout button is disabled until the line is fixed or removed. The drawer shows the same data and is limited to the lines, subtotal and two buttons (View cart, Checkout).
+
+> **Built so far:** the `/cart` page (lines, quantity stepper, remove, subtotal, availability warnings, empty state, Checkout link), **Add to cart** on the product page, the cart link with a count in the shop header, and the guest cart merge after login or registration. The drawer and the merge notice (`adjustments`) are not built yet. Checkout leads to `/checkout`, which does not exist yet.
 
 ### 1.7 Checkout `/checkout`
 
