@@ -152,7 +152,7 @@ describe('addressLines', () => {
       'Anna Rossi',
       'Via Roma 1',
       '45010 Papozze, RO',
-      'IT',
+      'Italy',
     ]);
   });
   it('includes the second line and skips a missing region', () => {
@@ -161,8 +161,12 @@ describe('addressLines', () => {
       'Via Roma 1',
       'Floor 2',
       '45010 Papozze',
-      'IT',
+      'Italy',
     ]);
+  });
+  it('writes the country out, and keeps a code it does not know as it is', () => {
+    expect(addressLines(address({ country: 'pk' })).at(-1)).toBe('Pakistan');
+    expect(addressLines(address({ country: 'ZZ' })).at(-1)).toBe('ZZ');
   });
 });
 

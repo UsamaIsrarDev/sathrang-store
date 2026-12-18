@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isCountryCode } from '@/lib/countries';
 
 // The same limits as the API's DTOs.
 const PHONE = /^\+?[0-9 ()-]{6,20}$/;
@@ -16,7 +17,7 @@ export const profileSchema = z.object({
   country: z
     .string()
     .trim()
-    .refine((value) => value === '' || /^[A-Za-z]{2}$/.test(value), 'Two letters, for example IT'),
+    .refine((value) => value === '' || isCountryCode(value), 'Choose a country'),
 });
 
 export type ProfileValues = z.infer<typeof profileSchema>;

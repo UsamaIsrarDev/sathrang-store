@@ -1,4 +1,5 @@
 import type { UseFormRegisterReturn } from 'react-hook-form';
+import { CountrySelect } from '@/components/ui/CountrySelect';
 import { Input } from '@/components/ui/Input';
 import type { AddressValues } from '@/features/addresses/schemas';
 
@@ -34,7 +35,7 @@ export function AddressFields({ field, errors, email, section = 'shipping' }: Pr
       <Input label="City" autoComplete={`${section} address-level2`} error={errors.city?.message} {...field('city')} />
       <Input label="Region or state (optional)" autoComplete={`${section} address-level1`} error={errors.region?.message} {...field('region')} />
       <Input label="Postal code" autoComplete={`${section} postal-code`} error={errors.postalCode?.message} {...field('postalCode')} />
-      <Input label="Country code (for example IT)" autoComplete={`${section} country`} maxLength={2} error={errors.country?.message} {...field('country')} />
+      <CountrySelect label="Country" placeholder="Select a country" autoComplete={`${section} country`} error={errors.country?.message} {...field('country')} />
       <div className="sm:col-span-2">
         <Input label="Phone (optional)" type="tel" autoComplete={`${section} tel`} error={errors.phone?.message} {...field('phone')} />
       </div>

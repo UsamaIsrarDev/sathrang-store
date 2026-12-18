@@ -73,6 +73,7 @@ describe('profileSchema', () => {
   it('refuses a phone with letters and a country that is not two letters', () => {
     expect(profileSchema.safeParse({ ...ok, phone: 'call me' }).success).toBe(false);
     expect(profileSchema.safeParse({ ...ok, country: 'ITA' }).success).toBe(false);
+    expect(profileSchema.safeParse({ ...ok, country: 'ZZ' }).success).toBe(false);
   });
 });
 
