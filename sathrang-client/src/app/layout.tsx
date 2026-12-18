@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Cormorant_Garamond, Inter } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { QueryProvider } from '@/components/providers/QueryProvider';
+import { CartOverlays } from '@/features/cart/components/CartOverlays';
 import '@/styles/globals.css';
 
 const cormorant = Cormorant_Garamond({
@@ -23,7 +24,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" className={`${cormorant.variable} ${inter.variable}`}>
       {/* Browser extensions add attributes to <body> before React loads. */}
       <body suppressHydrationWarning>
-        <QueryProvider>{children}</QueryProvider>
+        <QueryProvider>
+          {children}
+          <CartOverlays />
+        </QueryProvider>
       </body>
     </html>
   );
