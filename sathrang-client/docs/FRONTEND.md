@@ -111,7 +111,7 @@ sequenceDiagram
 - **Session restore:** the `useAuth()` hook (React Query key `["auth","me"]`) calls `/auth/refresh`, then `GET /me`. There is no separate `AuthProvider`: the query cache already shares the user. While it loads, protected pages show a skeleton, not the login page (avoids a redirect flash).
 - **No route middleware.** The API sets the refresh cookie with `Path=/api/v1/auth`, so a page request such as `/account` never carries it. `/account/*` and `/admin/*` are guarded in their layouts: skeleton while the session is restored, then redirect to `/login?next=...`. The API remains the real security.
 - **Role checks in the UI** (`useRole()`, `<RoleGate roles={["ADMIN"]}>`) hide links and show a 403 page. They are cosmetic: the API enforces roles and returns `403`.
-- **Logout** calls `POST /auth/logout`, clears the in-memory token, clears the React Query cache (`queryClient.clear()`), and redirects to `/`.
+- **Logout** calls `POST /auth/logout`, clears the in-memory token, removes the cached data of the user (everything except the `auth` keys), and redirects to `/`. On a guarded page the redirect is made by the guard (see the account notes in section 7).
 - **Same origin:** `next.config.ts` rewrites `/api/v1/*` to the API, so the refresh cookie is first-party.
 
 ## 6. Cart
@@ -175,6 +175,8 @@ How it is built (`features/checkout/`, `features/orders/`):
 How the account is built (`features/account/`, `features/orders/`, `features/addresses/`):
 
 - **The guard is in the layout.** `useRequireUser` decides nothing while the session is restored, so a logged-in customer does not see the login page for a moment on reload. Staff may also open the account, because the API gives any logged-in user their own orders.
+- **Log out goes home, an expired session goes to login.** Both leave the guard with no user, so the logout sets `['auth','signed-out']` to `true` just before it clears the user, and `useRequireUser` reads it. It sends the customer to `/` only when a user was seen on that page *and* the flag is set, so an old logout from another page, or a session that ran out, still goes to `/login?next=...`. Login and register set the flag back to `false`. `guardRedirect` holds the choice.
+- **The overview reuses the lists.** The latest orders are the first 3 rows of the first page of `useOrders` (the same cache entry the orders page uses, so opening it right after costs no request, at the price of reading 10 rows to show 3). The default addresses come from `useAddresses`, the same key as the addresses page and the checkout. The two sections load and fail separately.
 - **The menu lists built pages only** (`ACCOUNT_LINKS`), so no link leads to a missing page. `isActiveLink` keeps Overview from being marked on the pages below it.
 - **The list lives in the address.** `?status=` and `?page=` are read by `parseOrdersParams`, which treats the address as untrusted input and falls back to the defaults. A new filter starts from page 1. While the next page loads the old rows stay, dimmed (`keepPreviousData`), instead of a spinner.
 - **One file for status words and colours** (`orders/status.ts`), used by the filter and the badge. The badge writes the status in words, so colour is never the only signal.
