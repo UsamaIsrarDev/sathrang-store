@@ -2,6 +2,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { cartKeys } from '@/features/cart/api';
+import { saveOrderEmail } from '@/features/orders/order-email';
 import { placeOrder } from '../api';
 import { toPlaceOrderBody } from '../payment-state';
 import type { CheckoutDraft, PlacedOrder } from '../types';
@@ -18,6 +19,8 @@ export function usePlaceOrder(onPlaced: (placed: PlacedOrder) => void) {
     mutationFn: (v: { draft: CheckoutDraft; couponCode?: string }) =>
       placeOrder(toPlaceOrderBody(v.draft, v.couponCode)),
     onSuccess: (placed) => {
+      // For a guest, the processing page needs it to find the order again.
+      saveOrderEmail(placed.order.number, placed.order.email);
       onPlaced(placed);
       void queryClient.invalidateQueries({ queryKey: cartKeys.all });
     },
