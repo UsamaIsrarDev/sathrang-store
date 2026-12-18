@@ -1,0 +1,37 @@
+import { z } from 'zod';
+
+// The same limits as the API's address DTOs.
+const PHONE = /^\+?[0-9 ()-]{6,20}$/;
+
+const required = (max: number) =>
+  z.string().trim().min(1, 'Required').max(max, `At most ${max} characters`);
+// An empty input means "left blank". `toOrderAddress` leaves such a field out.
+const optional = (max: number) => z.string().trim().max(max, `At most ${max} characters`);
+
+export const addressSchema = z.object({
+  fullName: required(100),
+  phone: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || PHONE.test(value), 'Enter a valid phone number, for example +39 333 1234567'),
+  line1: required(200),
+  line2: optional(200),
+  city: required(100),
+  region: optional(100),
+  postalCode: required(20),
+  // The API accepts only real country codes and answers `422` on this field for the rest.
+  country: z.string().trim().regex(/^[A-Za-z]{2}$/, 'Two letters, for example IT'),
+});
+
+export type AddressValues = z.infer<typeof addressSchema>;
+
+export const emptyAddressValues: AddressValues = {
+  fullName: '',
+  phone: '',
+  line1: '',
+  line2: '',
+  city: '',
+  region: '',
+  postalCode: '',
+  country: '',
+};
