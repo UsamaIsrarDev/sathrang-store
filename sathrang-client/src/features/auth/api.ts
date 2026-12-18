@@ -11,7 +11,11 @@ export type AuthUser = {
 
 type AuthResult = { user: AuthUser; accessToken: string };
 
-export const authKeys = { me: ['auth', 'me'] as const };
+export const authKeys = {
+  me: ['auth', 'me'] as const,
+  /** True after the customer chose Log out, so a page can tell that from an expired session. */
+  signedOut: ['auth', 'signed-out'] as const,
+};
 
 export const login = (body: LoginValues) => api<AuthResult>('/auth/login', { method: 'POST', body });
 export const register = (body: RegisterValues) =>
