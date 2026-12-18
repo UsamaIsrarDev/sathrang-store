@@ -1,6 +1,6 @@
 import { getCartToken } from '@/features/cart/cart-token';
 import { api } from '@/lib/api/client';
-import type { Quote } from './types';
+import type { PlaceOrderBody, PlacedOrder, Quote } from './types';
 
 /** `['quote', ownerId, couponCode | null]`: a new code is a new price, so a new entry. */
 export const quoteKeys = {
@@ -16,5 +16,16 @@ export const fetchQuote = (couponCode?: string) =>
   api<Quote>('/checkout/quote', {
     method: 'POST',
     body: couponCode ? { couponCode } : {},
+    cartToken: getCartToken(),
+  });
+
+/**
+ * Turns the cart into an order and starts its payment. The cart is emptied by the API
+ * in the same step, and the stock is held until the order is paid or expires.
+ */
+export const placeOrder = (body: PlaceOrderBody) =>
+  api<PlacedOrder>('/checkout', {
+    method: 'POST',
+    body,
     cartToken: getCartToken(),
   });
