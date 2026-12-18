@@ -45,6 +45,50 @@ describe('toPlaceOrderBody', () => {
     });
   });
 
+  it('bills to the shipping address when there is no billing address', () => {
+    const body = toPlaceOrderBody({ shipping: { kind: 'saved', addressId: 'a-1' } });
+    expect(body).not.toHaveProperty('billingAddressId');
+    expect(body).not.toHaveProperty('billingAddress');
+  });
+
+  it('sends a saved billing address by id', () => {
+    const draft: CheckoutDraft = {
+      shipping: { kind: 'saved', addressId: 'a-1' },
+      billing: { kind: 'saved', addressId: 'a-2' },
+    };
+    expect(toPlaceOrderBody(draft)).toEqual({
+      paymentProvider: 'STRIPE',
+      shippingAddressId: 'a-1',
+      billingAddressId: 'a-2',
+    });
+  });
+
+  it('sends a typed billing address itself, never together with an id', () => {
+    const billing = { ...address, fullName: 'Studio Khan Srl', city: 'Torino' };
+    const draft: CheckoutDraft = {
+      shipping: { kind: 'saved', addressId: 'a-1' },
+      billing: { kind: 'inline', address: billing },
+    };
+    const body = toPlaceOrderBody(draft);
+    expect(body.billingAddress).toEqual(billing);
+    expect(body).not.toHaveProperty('billingAddressId');
+  });
+
+  it('lets a guest bill to a typed address that differs from the delivery one', () => {
+    const billing = { ...address, city: 'Torino' };
+    const draft: CheckoutDraft = {
+      shipping: { kind: 'inline', address },
+      billing: { kind: 'inline', address: billing },
+      email: 'guest@example.com',
+    };
+    expect(toPlaceOrderBody(draft)).toEqual({
+      paymentProvider: 'STRIPE',
+      shippingAddress: address,
+      billingAddress: billing,
+      email: 'guest@example.com',
+    });
+  });
+
   it('never sends totals', () => {
     const body = toPlaceOrderBody({ shipping: { kind: 'saved', addressId: 'a-1' } });
     expect(Object.keys(body).some((key) => key.endsWith('Cents'))).toBe(false);
@@ -102,6 +146,24 @@ describe('placeOrderErrorMessage', () => {
   it('shows the API sentence for a bad address or email', () => {
     const error = new ApiError(422, 'VALIDATION_ERROR', 'A shipping address is required');
     expect(placeOrderErrorMessage(error)).toBe('A shipping address is required');
+  });
+
+  it('says which address the API refused', () => {
+    const billing = new ApiError(422, 'VALIDATION_ERROR', 'Validation failed', [
+      { field: 'billingAddress.country', message: 'country must be a valid country code' },
+    ]);
+    expect(placeOrderErrorMessage(billing)).toBe('Billing address: country must be a valid country code');
+    const shipping = new ApiError(422, 'VALIDATION_ERROR', 'Validation failed', [
+      { field: 'shippingAddress.city', message: 'city should not be empty' },
+    ]);
+    expect(placeOrderErrorMessage(shipping)).toBe('Delivery address: city should not be empty');
+  });
+
+  it('keeps the API sentence when the failed field is not an address', () => {
+    const error = new ApiError(422, 'VALIDATION_ERROR', 'Validation failed', [
+      { field: 'email', message: 'email must be an email' },
+    ]);
+    expect(placeOrderErrorMessage(error)).toBe('Validation failed');
   });
 
   it('says nothing was charged for an error it does not know', () => {

@@ -4,6 +4,7 @@ import {
   guestStepSchema,
   newAddressStepSchema,
   savedAddressStepSchema,
+  stepSchemaFor,
 } from './schemas';
 
 const filled = {
@@ -67,5 +68,49 @@ describe('guestStepSchema', () => {
   it('trims the email', () => {
     const result = guestStepSchema.safeParse({ ...filled, email: '  anna@example.com ' });
     expect(result.success && result.data.email).toBe('anna@example.com');
+  });
+});
+
+describe('stepSchemaFor', () => {
+  const billingFilled = { ...filled };
+  const withBilling = (extra: object) => ({ ...filled, ...extra });
+  const emptyBilling = { ...emptyAddressValues };
+
+  it('is the same as before when no billing address is typed', () => {
+    const typedBilling = false;
+    expect(stepSchemaFor({ isGuest: false, newShipping: false, typedBilling })).toBe(savedAddressStepSchema);
+    expect(stepSchemaFor({ isGuest: false, newShipping: true, typedBilling })).toBe(newAddressStepSchema);
+    expect(stepSchemaFor({ isGuest: true, newShipping: true, typedBilling })).toBe(guestStepSchema);
+  });
+
+  it('does not look at the billing fields when none is typed', () => {
+    const schema = stepSchemaFor({ isGuest: false, newShipping: true, typedBilling: false });
+    expect(schema.safeParse(withBilling({ billing: emptyBilling })).success).toBe(true);
+  });
+
+  it('asks for every required field of a typed billing address, under billing', () => {
+    const schema = stepSchemaFor({ isGuest: false, newShipping: true, typedBilling: true });
+    const result = schema.safeParse(withBilling({ billing: emptyBilling }));
+    expect(result.success).toBe(false);
+    const paths = (result.error?.issues ?? []).map((issue) => issue.path.join('.')).sort();
+    expect(paths).toEqual([
+      'billing.city',
+      'billing.country',
+      'billing.fullName',
+      'billing.line1',
+      'billing.postalCode',
+    ]);
+  });
+
+  it('accepts a complete billing address next to a saved delivery address', () => {
+    const schema = stepSchemaFor({ isGuest: false, newShipping: false, typedBilling: true });
+    expect(schema.safeParse({ note: '', billing: billingFilled }).success).toBe(true);
+    expect(schema.safeParse({ note: '', billing: emptyBilling }).success).toBe(false);
+  });
+
+  it('still needs the guest email', () => {
+    const schema = stepSchemaFor({ isGuest: true, newShipping: true, typedBilling: true });
+    expect(schema.safeParse(withBilling({ email: '', billing: billingFilled })).success).toBe(false);
+    expect(schema.safeParse(withBilling({ email: 'anna@example.com', billing: billingFilled })).success).toBe(true);
   });
 });

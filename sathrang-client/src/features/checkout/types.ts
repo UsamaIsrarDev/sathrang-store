@@ -2,16 +2,18 @@ import type { OrderAddress } from '@/features/addresses/types';
 import type { CartLine } from '@/features/cart/types';
 
 /**
- * Where the order goes. A customer always sends a saved address (a new one is saved
- * first). A guest has none saved, so the address travels inside the order.
+ * One address of the order. A customer sends a saved address by id (a new delivery
+ * address is saved first). A guest has none saved, so the address travels inside the order.
  */
-export type ShippingChoice =
+export type AddressChoice =
   | { kind: 'saved'; addressId: string }
   | { kind: 'inline'; address: OrderAddress };
 
 /** What the customer decided so far. Each step adds to it; `POST /checkout` sends it. */
 export type CheckoutDraft = {
-  shipping: ShippingChoice;
+  shipping: AddressChoice;
+  /** Missing means the order is billed to the shipping address. */
+  billing?: AddressChoice;
   /** Only a guest gives one: a customer's account email is the default. */
   email?: string;
   note?: string;
@@ -47,6 +49,9 @@ export type PlaceOrderBody = {
   email?: string;
   shippingAddressId?: string;
   shippingAddress?: OrderAddress;
+  /** Left out, the API bills the order to the shipping address. */
+  billingAddressId?: string;
+  billingAddress?: OrderAddress;
   couponCode?: string;
   note?: string;
 };

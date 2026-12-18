@@ -5,12 +5,15 @@ import type { CheckoutDraft, PlaceOrderBody } from './types';
 
 /**
  * The order the API is asked for. A customer sends a saved address id, a guest sends the
- * address itself. Blank optional parts are left out, never sent empty.
+ * address itself. Blank optional parts are left out, never sent empty. A billing address
+ * is sent only when there is one: left out, the API bills to the shipping address.
  */
 export function toPlaceOrderBody(draft: CheckoutDraft, couponCode?: string): PlaceOrderBody {
   const body: PlaceOrderBody = { paymentProvider: 'STRIPE' };
   if (draft.shipping.kind === 'saved') body.shippingAddressId = draft.shipping.addressId;
   else body.shippingAddress = draft.shipping.address;
+  if (draft.billing?.kind === 'saved') body.billingAddressId = draft.billing.addressId;
+  else if (draft.billing) body.billingAddress = draft.billing.address;
   if (draft.email) body.email = draft.email;
   if (couponCode) body.couponCode = couponCode;
   if (draft.note) body.note = draft.note;
@@ -25,6 +28,24 @@ export function checkoutReturnUrl(origin: string, orderNumber: number): string {
 /** Stripe's amount is in minor units and its currency in lower case. */
 export function elementsCurrency(currency: string): string {
   return currency.toLowerCase();
+}
+
+const ADDRESS_FIELDS = [
+  { prefix: 'billingAddress.', label: 'Billing address' },
+  { prefix: 'shippingAddress.', label: 'Delivery address' },
+];
+
+/**
+ * A typed address that the API refuses comes as `422 Validation failed` with the field
+ * as a path (`billingAddress.country`). The customer needs to know which of the two
+ * addresses it is, so the sentence starts with its name.
+ */
+function addressProblem(error: ApiError): string | undefined {
+  for (const detail of error.details) {
+    const match = ADDRESS_FIELDS.find((entry) => detail.field.startsWith(entry.prefix));
+    if (match) return `${match.label}: ${detail.message}`;
+  }
+  return undefined;
 }
 
 /** The sentence to show when the order could not be placed. */
@@ -43,7 +64,7 @@ export function placeOrderErrorMessage(error: unknown): string {
     }
     if (error.statusCode === 409) return cartErrorMessage(error);
     // The API names what is wrong with an address or an email in a way a person can read.
-    if (error.statusCode === 400 || error.statusCode === 422) return error.message;
+    if (error.statusCode === 400 || error.statusCode === 422) return addressProblem(error) ?? error.message;
   }
   return 'We could not start your payment. Nothing was charged. Please try again.';
 }

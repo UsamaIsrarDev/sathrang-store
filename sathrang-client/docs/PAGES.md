@@ -130,13 +130,13 @@ Three steps with an order summary beside them (below on mobile). Flow and rules 
 
 | Step | Content |
 | --- | --- |
-| 1. Address | Saved addresses as selectable cards, "Add new address" form (fields from API address body), shipping and billing the same by default, optional order note |
+| 1. Address | Saved addresses as selectable cards, "Add new address" form (fields from API address body), a **Billing address** box that is "Same as the delivery address" by default (unticked: a saved address, with the default billing one first, or a typed one), optional order note |
 | 2. Review | Lines, coupon field with Apply button, shipping, discount, tax, total (all from `/checkout/quote`; a code is checked with the same call, so there is no separate validate request) |
 | 3. Payment | Stripe Payment Element and a **Pay** button with the total. Pressing it places the order (`POST /checkout`) and confirms the payment. PayPal is added later |
 
 States: empty cart redirects to `/cart`. `EMPTY_CART`, `OUT_OF_STOCK`, `INVALID_COUPON`, `COUPON_EXPIRED` and `PAYMENT_FAILED` each show an inline message at the relevant step.
 
-> **Built so far:** all three steps with Stripe, and the order summary beside every step. Not built yet: PayPal, a billing address different from the shipping address (the order is billed to the shipping address).
+> **Built so far:** all three steps with Stripe, and the order summary beside every step. **Billing:** the order is billed to the delivery address unless "Same as the delivery address" is unticked. A customer then picks a saved address (the default billing address is selected first) or types one; a guest types one. A typed billing address belongs to that order only and is not saved to the account, while a new delivery address is. The review step shows the billing address under the delivery address. Not built yet: PayPal.
 
 ### 1.8 Checkout processing `/checkout/processing?order=<number>` and success `/checkout/success?order=<number>`
 
