@@ -25,6 +25,16 @@ export const addressSchema = z.object({
 
 export type AddressValues = z.infer<typeof addressSchema>;
 
+/** The form of the account page: an address with a label and the two defaults. */
+export const accountAddressSchema = addressSchema.extend({
+  label: optional(50),
+  // A checkbox that is disabled (the address is already the default) gives no value.
+  isDefaultShipping: z.boolean().optional(),
+  isDefaultBilling: z.boolean().optional(),
+});
+
+export type AccountAddressValues = z.infer<typeof accountAddressSchema>;
+
 export const emptyAddressValues: AddressValues = {
   fullName: '',
   phone: '',
