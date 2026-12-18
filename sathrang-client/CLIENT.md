@@ -58,7 +58,7 @@ sathrang-client/
         api.ts                 calls to the API for this feature
         types.ts
     components/
-      ui/                      Button, Input, Modal, Badge, Skeleton ...
+      ui/                      Button, Input, Select, CountrySelect, Modal, Badge, Skeleton ...
       layout/                  Header, Navbar, Footer, AnnouncementBar, AdminSidebar
     lib/
       api/                     fetch wrapper, error handling
