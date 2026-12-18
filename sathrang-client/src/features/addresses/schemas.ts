@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isCountryCode } from '@/lib/countries';
 
 // The same limits as the API's address DTOs.
 const PHONE = /^\+?[0-9 ()-]{6,20}$/;
@@ -20,7 +21,8 @@ export const addressSchema = z.object({
   region: optional(100),
   postalCode: required(20),
   // The API accepts only real country codes and answers `422` on this field for the rest.
-  country: z.string().trim().regex(/^[A-Za-z]{2}$/, 'Two letters, for example IT'),
+  // The dropdown offers exactly those, so this only catches "nothing chosen".
+  country: z.string().trim().refine(isCountryCode, 'Choose a country'),
 });
 
 export type AddressValues = z.infer<typeof addressSchema>;

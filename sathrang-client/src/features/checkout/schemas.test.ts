@@ -48,6 +48,13 @@ describe('newAddressStepSchema', () => {
     expect(newAddressStepSchema.safeParse({ ...filled, country: 'ITA' }).success).toBe(false);
     expect(newAddressStepSchema.safeParse({ ...filled, country: '1T' }).success).toBe(false);
   });
+  it('refuses two letters that are not a country, as the API does', () => {
+    expect(newAddressStepSchema.safeParse({ ...filled, country: 'ZZ' }).success).toBe(false);
+  });
+  it('asks to choose a country when the dropdown is still empty', () => {
+    const result = newAddressStepSchema.safeParse({ ...filled, country: '' });
+    expect(result.error?.issues[0]?.message).toBe('Choose a country');
+  });
   it('uses the same phone rule as the API', () => {
     expect(newAddressStepSchema.safeParse({ ...filled, phone: '+39 333 1234567' }).success).toBe(true);
     expect(newAddressStepSchema.safeParse({ ...filled, phone: 'call me' }).success).toBe(false);
