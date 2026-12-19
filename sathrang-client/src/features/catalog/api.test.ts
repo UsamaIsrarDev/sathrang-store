@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/api-error';
-import { getCategory, getCategoryTree, getHomeProducts, getMenuCategories, getProducts } from './api';
+import { getBrand, getBrands, getCategory, getCategoryTree, getHomeProducts, getMenuCategories, getProducts } from './api';
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 
@@ -96,5 +96,46 @@ describe('getHomeProducts', () => {
   it('keeps a failing API an error, so the home page shows the error page', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json(500, { error: 'INTERNAL', message: 'x' })));
     await expect(getHomeProducts('isNew')).rejects.toMatchObject({ statusCode: 500 });
+  });
+});
+
+describe('getBrand', () => {
+  it('returns the brand', async () => {
+    const fetchMock = vi.fn(async () => json(200, { data: { slug: 'satya', name: 'Satya' } }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(getBrand('satya')).resolves.toMatchObject({ name: 'Satya' });
+    expect((fetchMock.mock.calls[0] as unknown as [string])[0]).toBe(
+      'http://localhost:4000/api/v1/brands/satya',
+    );
+  });
+
+  it('gives null for an unknown or inactive brand, so the page can answer 404', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json(404, { error: 'NOT_FOUND', message: 'x' })));
+    await expect(getBrand('nope')).resolves.toBeNull();
+  });
+
+  it('keeps a server error an error', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json(500, { error: 'INTERNAL', message: 'x' })));
+    await expect(getBrand('satya')).rejects.toMatchObject({ statusCode: 500 });
+  });
+
+  it('writes a slug with special characters safely into the path', async () => {
+    const fetchMock = vi.fn(async () => json(404, {}));
+    vi.stubGlobal('fetch', fetchMock);
+    await getBrand('../admin?x=1');
+    expect((fetchMock.mock.calls[0] as unknown as [string])[0]).toBe(
+      'http://localhost:4000/api/v1/brands/..%2Fadmin%3Fx%3D1',
+    );
+  });
+});
+
+describe('getBrands', () => {
+  it('reads the list and lets it be reused for five minutes', async () => {
+    const fetchMock = vi.fn(async () => json(200, { data: [{ slug: 'satya' }] }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(getBrands()).resolves.toEqual([{ slug: 'satya' }]);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit & { next: unknown }];
+    expect(url).toBe('http://localhost:4000/api/v1/brands');
+    expect(init.next).toEqual({ revalidate: 300 });
   });
 });

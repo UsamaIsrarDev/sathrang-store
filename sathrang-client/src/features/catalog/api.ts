@@ -1,6 +1,7 @@
 import { ApiError } from '@/lib/api/api-error';
 import { serverApi, serverApiList } from '@/lib/api/server';
 import type {
+  Brand,
   CategoryDetail,
   CategoryNode,
   PageMeta,
@@ -69,4 +70,21 @@ export async function getHomeProducts(flag: 'isFeatured' | 'isNew'): Promise<Pro
     revalidate: HOME_SECONDS,
   });
   return data;
+}
+
+/** `null` when the brand does not exist or is inactive: the page answers 404. */
+export async function getBrand(slug: string): Promise<Brand | null> {
+  try {
+    return await serverApi<Brand>(`/brands/${encodeURIComponent(slug)}`, {
+      revalidate: CATALOG_SECONDS,
+    });
+  } catch (error) {
+    if (error instanceof ApiError && error.statusCode === 404) return null;
+    throw error;
+  }
+}
+
+/** The active brands, A to Z, for the strip on the home page. */
+export function getBrands(): Promise<Brand[]> {
+  return serverApi<Brand[]>('/brands', { revalidate: HOME_SECONDS });
 }

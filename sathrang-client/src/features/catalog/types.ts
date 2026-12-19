@@ -24,6 +24,14 @@ export type CategorySummary = {
   imageUrl: string | null;
 };
 
+export type Brand = {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  logoUrl: string | null;
+};
+
 /** One entry of `GET /categories`: the whole tree, in the order to show. */
 export type CategoryNode = CategorySummary & { children: CategoryNode[] };
 
