@@ -3,21 +3,22 @@
 import Link from 'next/link';
 import { useAuth } from '../hooks/useAuth';
 
+/**
+ * The account link of the header: "Log in" for a visitor, "Account" for a customer.
+ * Logging out is on the account pages, so the header stays one short link on a phone.
+ */
 export function AuthStatus() {
-  const { user, isLoading, signOut } = useAuth();
+  const { user, isLoading } = useAuth();
 
-  if (isLoading) return <p className="text-muted">Checking your session…</p>;
-  if (!user) return <Link href="/login" className="text-primary underline">Log in</Link>;
+  // Keeps the room of the link while the session is being restored, so nothing jumps.
+  if (isLoading) return <span aria-hidden="true" className="inline-block min-h-11 w-14" />;
 
   return (
-    <p>
-      Signed in as {user.firstName}.{' '}
-      <Link href="/account" className="text-primary underline">
-        My account
-      </Link>{' '}
-      <button type="button" onClick={() => signOut.mutate()} className="text-primary underline">
-        Log out
-      </button>
-    </p>
+    <Link
+      href={user ? '/account' : '/login'}
+      className="inline-flex min-h-11 items-center hover:underline"
+    >
+      {user ? 'Account' : 'Log in'}
+    </Link>
   );
 }
