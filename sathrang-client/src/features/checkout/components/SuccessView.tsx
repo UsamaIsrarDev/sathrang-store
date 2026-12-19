@@ -43,7 +43,14 @@ export function SuccessView() {
   if (progress.cannotRead || (progress.error && !order)) {
     return (
       <div className="space-y-4">
-        <p>We cannot show this order here. If you paid, your confirmation email has the details.</p>
+        <p>
+          We cannot show this order here. If you paid, your confirmation email has the details, and you can
+          follow the order on the{' '}
+          <Link href="/track-order" className="text-primary underline">
+            track order page
+          </Link>
+          .
+        </p>
         {progress.error && (
           <Button type="button" onClick={progress.refetch}>
             Try again
