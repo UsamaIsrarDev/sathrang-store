@@ -21,7 +21,7 @@ Related: [API.md](../../sathrang-api/docs/API.md) (contract), [ARCHITECTURE.md](
 | `/` | Server Component | `/banners`, `/categories`, `/brands`, `/products?isFeatured=true`, `/products?isNew=true` | Revalidate every 5 minutes |
 | `/category/[slug]`, `/brand/[slug]` | Server Component for the shell and first page of results; filters are client components that update the URL | `/categories/:slug`, `/products?...` | Revalidate every 1 minute |
 | `/product/[slug]` | Server Component for content and metadata; the gallery, add-to-cart and reviews are client components; the variant picker is a set of links | `/products/:slug`, `/products/:slug/reviews` | Revalidate every 1 minute |
-| `/search` | Client-driven, `noindex` | `/products?search=`, `/search/suggest` | React Query |
+| `/search` | Server Component inside `Suspense`, `noindex` (the plan was client-driven; the server version gives shareable addresses and reuses the catalog list parts) | `/products?search=`, later `/search/suggest` | No server cache beyond the 1 minute of the catalog |
 | `/blog`, `/blog/[slug]` | Server Component | content endpoints | Revalidate every 10 minutes |
 | `/about`, `/contact` | Static | none (form posts to the API) | Build time |
 | `/cart`, `/checkout`, `/track-order` | Client, `noindex` | `/cart`, `/checkout/*`, `/track-order` | React Query, never cached on the server |

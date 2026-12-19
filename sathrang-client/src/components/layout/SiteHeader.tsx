@@ -6,6 +6,7 @@ import { CartBadge } from '@/features/cart/components/CartBadge';
 import { SITE_NAME } from '@/config/site';
 import { DesktopNav } from './DesktopNav';
 import { MobileMenu } from './MobileMenu';
+import { SearchForm } from './SearchForm';
 
 /**
  * The top of the storefront and of the customer account: the menu button (below `lg`), the
@@ -24,6 +25,7 @@ export function SiteHeader() {
             {SITE_NAME}
           </Link>
         </div>
+        <SearchForm className="mx-4 hidden max-w-md flex-1 lg:block" />
         <div className="flex items-center gap-4 text-sm">
           <AuthStatus />
           <CartBadge />
