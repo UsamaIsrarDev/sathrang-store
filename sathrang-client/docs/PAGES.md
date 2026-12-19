@@ -43,7 +43,7 @@ Sections, in order:
 
 States: any section whose list is empty is **hidden**, not shown empty. If the whole page fails, show the error boundary.
 
-> **Built so far:** the page with the sections the API can serve today. **Hero:** a heading, one line and a "Shop by category" button that scrolls to the tiles (fixed copy in `config/site.ts`; the banner carousel replaces it when `GET /banners` exists). **Category tiles** (top level of the tree, a name only when a category has no picture), **Featured** and **New arrivals** (8 products each: a sideways scroll on a phone, a grid of four from `lg`) and **Why shop with us** (four points, fixed copy in `config/site.ts`, each describing something the shop does today). A list that is empty hides its section; if one of the calls fails the page shows the error page. The page is prerendered and the lists stream in. **Not built yet:** the banner carousel (no `GET /banners`), the **brands strip** (there is no `/brand/[slug]` page to link to) and the **newsletter** form (no `POST /newsletter`).
+> **Built so far:** the page with the sections the API can serve today. **Hero:** a heading, one line and a "Shop by category" button that scrolls to the tiles (fixed copy in `config/site.ts`; the banner carousel replaces it when `GET /banners` exists). **Category tiles** (top level of the tree, a name only when a category has no picture), **Featured** and **New arrivals** (8 products each: a sideways scroll on a phone, a grid of four from `lg`), the **brands strip** (logos, or the name when there is no logo, linking to `/brand/[slug]`) and **Why shop with us** (four points, fixed copy in `config/site.ts`, each describing something the shop does today). A list that is empty hides its section; if one of the calls fails the page shows the error page. The page is prerendered and the lists stream in. **Not built yet:** the banner carousel (no `GET /banners`) and the **newsletter** form (no `POST /newsletter`).
 
 ### 1.2 Category `/category/[slug]`
 
@@ -68,6 +68,8 @@ States: **empty** results show "No products match these filters" with a Clear fi
 ### 1.3 Brand `/brand/[slug]`
 
 Same as the category page, with `GET /brands/:slug` for the header (logo, description) and `brand=<slug>` fixed in the product query. The brand filter is hidden; a category filter is shown instead.
+
+> **Built so far:** breadcrumb, logo and name, description, result count, sort select, product grid and pagination, with `brand=<slug>` fixed in the query. An unknown or inactive brand, and a page past the last page, answer with the not-found page. The filters are not built yet (the category page has none either), so the category filter comes with them.
 
 ### 1.4 Product `/product/[slug]`
 
