@@ -36,6 +36,7 @@ export const FOOTER_ABOUT = 'Incense, minerals and wellness products.';
 
 /** The footer column for customers. */
 export const FOOTER_HELP_LINKS = [
+  { label: 'About us', href: '/about' },
   { label: 'Track an order', href: '/track-order' },
   { label: 'My account', href: '/account' },
   { label: 'My orders', href: '/account/orders' },
@@ -44,4 +45,33 @@ export const FOOTER_HELP_LINKS = [
 ] as const;
 
 /** The links of the header that are not categories. */
-export const HEADER_LINKS = [{ label: 'Track an order', href: '/track-order' }] as const;
+export const HEADER_LINKS = [
+  { label: 'About us', href: '/about' },
+  { label: 'Track an order', href: '/track-order' },
+] as const;
+
+/**
+ * The text of `/about`. Short and limited to what the shop does today; replace it with the
+ * real story and values of the shop. Certificates are left out until there is something to show.
+ */
+export const ABOUT = {
+  title: 'About us',
+  intro: [
+    'Sathrang is a small shop for incense, minerals and wellness products.',
+    'Every product page lists its variants and, when we have it, where the product comes from, so you know what you are buying before you add it to the cart.',
+  ],
+  values: [
+    {
+      title: 'Clear information',
+      text: 'Prices, variants and stock are shown as they are. Shipping and tax appear before you pay.',
+    },
+    {
+      title: 'Your orders, easy to follow',
+      text: 'With an account or without one, you can see where your order is.',
+    },
+    {
+      title: 'Your payment details stay private',
+      text: 'Card payments go through Stripe. We never see or store your card number.',
+    },
+  ],
+} as const;
