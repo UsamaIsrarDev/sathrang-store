@@ -25,6 +25,17 @@ export type OrderProgress = {
   email?: string;
 };
 
+/**
+ * `GET /track-order`: where a guest's order is and what is in it. No email, no address, no
+ * prices, nothing to pay with. `history` lists each status once, oldest first.
+ */
+export type TrackedOrder = OrderProgress & {
+  placedAt: string;
+  carrier: string | null;
+  trackingNumber: string | null;
+  history: OrderHistoryEntry[];
+};
+
 /** One row of `GET /orders`. */
 export type OrderSummary = {
   number: number;
