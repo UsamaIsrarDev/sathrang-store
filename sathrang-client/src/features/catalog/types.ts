@@ -24,6 +24,9 @@ export type CategorySummary = {
   imageUrl: string | null;
 };
 
+/** One entry of `GET /categories`: the whole tree, in the order to show. */
+export type CategoryNode = CategorySummary & { children: CategoryNode[] };
+
 export type CategoryDetail = CategorySummary & {
   breadcrumb: { name: string; slug: string }[];
   children: CategorySummary[];

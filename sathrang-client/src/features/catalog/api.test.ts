@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/api-error';
-import { getCategory, getProducts } from './api';
+import { getCategory, getCategoryTree, getHomeProducts, getMenuCategories, getProducts } from './api';
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 
@@ -51,5 +51,50 @@ describe('getProducts', () => {
   it('turns a network failure into an ApiError', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('fetch failed'))));
     await expect(getProducts({})).rejects.toBeInstanceOf(ApiError);
+  });
+});
+
+describe('getCategoryTree', () => {
+  it('reads the whole tree and lets it be reused for five minutes', async () => {
+    const tree = [{ slug: 'incense', name: 'Incense', children: [{ slug: 'sage', name: 'Sage', children: [] }] }];
+    const fetchMock = vi.fn(async () => json(200, { data: tree }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(getCategoryTree()).resolves.toEqual(tree);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit & { next: unknown }];
+    expect(url).toBe('http://localhost:4000/api/v1/categories');
+    expect(init.next).toEqual({ revalidate: 300 });
+  });
+});
+
+describe('getMenuCategories', () => {
+  it('gives the tree', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json(200, { data: [{ slug: 'incense', children: [] }] })));
+    await expect(getMenuCategories()).resolves.toHaveLength(1);
+  });
+
+  it('gives an empty menu when the API fails, so the header and footer still open', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json(500, { error: 'INTERNAL', message: 'x' })));
+    await expect(getMenuCategories()).resolves.toEqual([]);
+    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new Error('down'))));
+    await expect(getMenuCategories()).resolves.toEqual([]);
+  });
+});
+
+describe('getHomeProducts', () => {
+  it.each([
+    ['isFeatured', 'isFeatured=true&limit=8'],
+    ['isNew', 'isNew=true&limit=8'],
+  ] as const)('asks for the %s products, 8 of them', async (flag, query) => {
+    const fetchMock = vi.fn(async () => json(200, { data: [{ slug: 'a' }], meta: {} }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(getHomeProducts(flag)).resolves.toEqual([{ slug: 'a' }]);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit & { next: unknown }];
+    expect(url).toBe(`http://localhost:4000/api/v1/products?${query}`);
+    expect(init.next).toEqual({ revalidate: 300 });
+  });
+
+  it('keeps a failing API an error, so the home page shows the error page', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json(500, { error: 'INTERNAL', message: 'x' })));
+    await expect(getHomeProducts('isNew')).rejects.toMatchObject({ statusCode: 500 });
   });
 });

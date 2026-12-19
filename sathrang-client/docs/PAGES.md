@@ -43,6 +43,8 @@ Sections, in order:
 
 States: any section whose list is empty is **hidden**, not shown empty. If the whole page fails, show the error boundary.
 
+> **Built so far:** the page with the sections the API can serve today. **Hero:** a heading, one line and a "Shop by category" button that scrolls to the tiles (fixed copy in `config/site.ts`; the banner carousel replaces it when `GET /banners` exists). **Category tiles** (top level of the tree, a name only when a category has no picture), **Featured** and **New arrivals** (8 products each: a sideways scroll on a phone, a grid of four from `lg`) and **Why shop with us** (four points, fixed copy in `config/site.ts`, each describing something the shop does today). A list that is empty hides its section; if one of the calls fails the page shows the error page. The page is prerendered and the lists stream in. **Not built yet:** the banner carousel (no `GET /banners`), the **brands strip** (there is no `/brand/[slug]` page to link to) and the **newsletter** form (no `POST /newsletter`).
+
 ### 1.2 Category `/category/[slug]`
 
 | | |
@@ -165,7 +167,11 @@ List: cards with image, title, date, excerpt, pagination. Post: title, date, cov
 
 Forms show success and field errors as described in [FRONTEND.md](FRONTEND.md#8-forms). Track order shows the same generic message for wrong number or wrong email, so it cannot be used to guess orders.
 
-> **Built so far:** `/track-order`. A form with the order number (a leading `#`, as in the email, is accepted) and the email; the answer appears under the form: number, date, status, the status timeline, carrier and tracking number when the order has them, the items (title, variant, quantity) and the total. The API sends no email, address, SKU or prices, so none are shown. A wrong email and an unknown number give the same sentence, and `429` says how long to wait. The answer is kept in the page only, not in the shared query cache, and the page is `noindex`. A logged-in customer is pointed to **See all your orders**, and the success page of a guest who cannot see the order there links here. **Not built yet:** a link in the header and footer (they come with the home page), `/about`, `/contact` and the improved 404 page.
+> **Built so far:** `/track-order`. A form with the order number (a leading `#`, as in the email, is accepted) and the email; the answer appears under the form: number, date, status, the status timeline, carrier and tracking number when the order has them, the items (title, variant, quantity) and the total. The API sends no email, address, SKU or prices, so none are shown. A wrong email and an unknown number give the same sentence, and `429` says how long to wait. The answer is kept in the page only, not in the shared query cache, and the page is `noindex`. A logged-in customer is pointed to **See all your orders**, and the success page of a guest who cannot see the order there links here. The header and the footer link to it. **Not built yet:** `/about`, `/contact` and the improved 404 page.
+
+### Site header and footer
+
+> **Built so far:** the shell of every shop page (the account pages use the same header). **Header:** the logo, a **Log in** or **Account** link (logging out is on the account pages), the cart with its count, and the categories from `GET /categories` under the header from `lg`; a category with children opens a list of them on hover and when the focus is inside it, so it works from the keyboard. Below `lg` a **Menu** button opens a panel with the whole tree and **Track an order**, and a tapped link closes it. The header stays at the top while scrolling. If the categories cannot be read the menu is empty and the page still opens. **Footer:** what the shop is, the top level categories, and the customer links (Track an order, My account, My orders, Wishlist, Cart), with the footer text at 14.1:1 and the muted text at 7.7:1 on the footer colour (AA). **Not built yet:** the announcement bar (gap G2: no public endpoint for the text), the header search box and its suggestions (no `/search` page and no `GET /search/suggest`), and the links to `/about`, `/contact` and `/blog`, which come with their pages.
 
 ---
 

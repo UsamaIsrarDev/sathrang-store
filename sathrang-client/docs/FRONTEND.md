@@ -2,7 +2,7 @@
 
 How `sathrang-client` renders pages, loads data, handles auth, cart and checkout. [sathrang-client/CLIENT.md](../CLIENT.md) lists the stack, routes and naming rules; this document explains **how the pieces work together** and why. Read it before adding a page or a feature.
 
-> **Status:** design. Built so far: the API client, login and register, the category listing (`/category/[slug]`), the product page (`/product/[slug]`), the cart and the checkout with Stripe (`/checkout`, `/checkout/processing`, `/checkout/success`), and the account shell with the orders list, the order detail, the addresses, the profile and the wishlist (`/account`, `/account/orders`, `/account/orders/[number]`, `/account/addresses`, `/account/profile`, `/account/wishlist`). Sections are updated in the same pull request that changes the behaviour.
+> **Status:** design. Built so far: the shop header and footer, the home page, the API client, login and register, the category listing (`/category/[slug]`), the product page (`/product/[slug]`), the cart and the checkout with Stripe (`/checkout`, `/checkout/processing`, `/checkout/success`), and the account shell with the orders list, the order detail, the addresses, the profile and the wishlist (`/account`, `/account/orders`, `/account/orders/[number]`, `/account/addresses`, `/account/profile`, `/account/wishlist`). Sections are updated in the same pull request that changes the behaviour.
 
 Related: [API.md](../../sathrang-api/docs/API.md) (contract), [ARCHITECTURE.md](../../sathrang-api/docs/ARCHITECTURE.md) (system view), [UI_DESIGN.md](UI_DESIGN.md) (design system), [PAGES.md](PAGES.md) (page specs).
 
