@@ -16,6 +16,11 @@ export function LoginForm() {
       {errors.root && <p role="alert" className="text-danger">{errors.root.message}</p>}
       <Input label="Email" type="email" autoComplete="email" error={errors.email?.message} {...form.register('email')} />
       <Input label="Password" type="password" autoComplete="current-password" error={errors.password?.message} {...form.register('password')} />
+      <p className="text-sm">
+        <Link href="/forgot-password" className="text-primary underline">
+          Forgot your password?
+        </Link>
+      </p>
       <Button type="submit" loading={isSubmitting} className="w-full">Log in</Button>
       <p className="text-sm">
         New here?{' '}

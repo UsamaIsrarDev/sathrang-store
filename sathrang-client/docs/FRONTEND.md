@@ -112,6 +112,7 @@ sequenceDiagram
 - **No route middleware.** The API sets the refresh cookie with `Path=/api/v1/auth`, so a page request such as `/account` never carries it. `/account/*` and `/admin/*` are guarded in their layouts: skeleton while the session is restored, then redirect to `/login?next=...`. The API remains the real security.
 - **Role checks in the UI** (`useRole()`, `<RoleGate roles={["ADMIN"]}>`) hide links and show a 403 page. They are cosmetic: the API enforces roles and returns `403`.
 - **Logout** calls `POST /auth/logout`, clears the in-memory token, removes the cached data of the user (everything except the `auth` keys), and redirects to `/`. On a guarded page the redirect is made by the guard (see the account notes in section 7).
+- **Password reset link:** `/reset-password?token=` carries a secret. The page reads the token once into memory and replaces the address with `/reset-password`, so it is not left in the history, and `next.config.ts` sends `Referrer-Policy: no-referrer` for that route, so it is not passed on in a `Referer` header. A reset ends every session of the user (API), so the page also drops this device's access token and cached user data.
 - **Same origin:** `next.config.ts` rewrites `/api/v1/*` to the API, so the refresh cookie is first-party.
 
 ## 6. Cart
