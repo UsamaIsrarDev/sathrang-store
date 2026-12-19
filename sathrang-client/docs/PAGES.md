@@ -178,6 +178,8 @@ Forms show success and field errors as described in [FRONTEND.md](FRONTEND.md#8-
 
 All four are `noindex`. A logged-in user opening them is redirected to `/account`. After login, staff go to `/admin` when there is no `next`, customers go to `/account`.
 
+> **Built so far:** all four pages. **Forgot password:** one email field. The answer is always the same, "Check your email" naming the address, so the page cannot be used to find out who has an account. It offers **Send another link** (back to the form with the email still filled in) and a link to log in, and the login page links here. **Reset password:** reads the token from `?token=` once, keeps it in memory and removes it from the address bar and the history, and the route answers with `Referrer-Policy: no-referrer`. Two fields: the new password (10 to 128 characters) and the same again. A missing token, or `400 INVALID_RESET_TOKEN`, shows "This link cannot be used" with a link to request a new one. On success the page says that every device was logged out and links to the login page: a reset logs nobody in, and what this device held (token, cached data) is dropped. **Not built yet:** the redirect of a logged-in user to `/account` (login and register do not have it either; on the reset page it needs a second look, because the link is opened by people who are logged in elsewhere) and the staff redirect to `/admin`.
+
 ---
 
 ## 3. Customer account (`/account/*`, Customer)
