@@ -1,7 +1,7 @@
 import type { PageMeta } from '@/features/catalog/types';
 import { api, apiList } from '@/lib/api/client';
 import { ordersQuery, type OrdersParams } from './list-params';
-import type { OrderDetail, OrderProgress, OrderSummary } from './types';
+import type { OrderDetail, OrderProgress, OrderSummary, TrackedOrder } from './types';
 
 /** `['order', ownerId, number]`: another person's order is never read from this one's cache. */
 export const orderKeys = {
@@ -23,7 +23,7 @@ export const fetchOrder = (number: number) => api<OrderProgress>(`/orders/${numb
  * and an unknown number are the same `404`.
  */
 export const trackOrder = (number: number, email: string) =>
-  api<OrderProgress>(`/track-order?${new URLSearchParams({ number: String(number), email })}`);
+  api<TrackedOrder>(`/track-order?${new URLSearchParams({ number: String(number), email })}`);
 
 /** The customer's own orders, newest first. */
 export const fetchOrders = (params: OrdersParams) =>
