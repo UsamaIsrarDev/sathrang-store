@@ -10,6 +10,11 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [{ source: "/api/v1/:path*", destination: `${apiOrigin}/api/v1/:path*` }];
   },
+  // The reset link carries a secret in its address. A page that sends nothing in `Referer`
+  // cannot leak it to another site through a link or an image.
+  async headers() {
+    return [{ source: "/reset-password", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] }];
+  },
   images: {
     remotePatterns: imageHostname ? [{ protocol: "https", hostname: imageHostname }] : [],
   },
