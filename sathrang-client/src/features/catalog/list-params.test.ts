@@ -73,3 +73,17 @@ describe('pageWindow', () => {
     expect(pageWindow(1, 1)).toEqual([1]);
   });
 });
+
+describe('listHref with a fixed part', () => {
+  it('puts the fixed part first and keeps the sort and the page', () => {
+    expect(listHref('/search', { page: 2, sort: 'title' }, { q: 'white sage' })).toBe(
+      '/search?q=white+sage&sort=title&page=2',
+    );
+  });
+
+  it('writes the fixed part alone when everything else is the default', () => {
+    expect(listHref('/search', { page: 1, sort: '-createdAt' }, { q: 'a&b=c' })).toBe(
+      '/search?q=a%26b%3Dc',
+    );
+  });
+});

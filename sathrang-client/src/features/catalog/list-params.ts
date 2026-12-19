@@ -32,9 +32,16 @@ export function productsQuery(fixed: Record<string, string>, params: ListParams)
   return { ...fixed, sort: params.sort, page: String(params.page), limit: String(PAGE_SIZE) };
 }
 
-/** The URL of a listing page. Defaults are left out so the address stays short. */
-export function listHref(basePath: string, params: ListParams): string {
-  const query = new URLSearchParams();
+/**
+ * The URL of a listing page. Defaults are left out so the address stays short.
+ * `fixed` is the part that belongs to the page itself, such as the search text `q`.
+ */
+export function listHref(
+  basePath: string,
+  params: ListParams,
+  fixed: Record<string, string> = {},
+): string {
+  const query = new URLSearchParams(fixed);
   if (params.sort !== DEFAULT_SORT) query.set('sort', params.sort);
   if (params.page > 1) query.set('page', String(params.page));
   const text = query.toString();

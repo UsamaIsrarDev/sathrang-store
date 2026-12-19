@@ -4,9 +4,9 @@ import { useRouter } from 'next/navigation';
 import { useId } from 'react';
 import { listHref, SORT_OPTIONS, type ListParams } from '../list-params';
 
-type Props = { basePath: string; params: ListParams };
+type Props = { basePath: string; params: ListParams; query?: Record<string, string> };
 
-export function SortSelect({ basePath, params }: Props) {
+export function SortSelect({ basePath, params, query }: Props) {
   const router = useRouter();
   const id = useId();
   return (
@@ -17,7 +17,9 @@ export function SortSelect({ basePath, params }: Props) {
         value={params.sort}
         // A new sort starts again from page 1.
         onChange={(event) =>
-          router.push(listHref(basePath, { sort: event.target.value as ListParams['sort'], page: 1 }))
+          router.push(
+            listHref(basePath, { sort: event.target.value as ListParams['sort'], page: 1 }, query),
+          )
         }
         className="min-h-11 rounded-md border border-border-strong bg-surface-raised px-3"
       >
