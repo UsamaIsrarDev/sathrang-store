@@ -165,6 +165,8 @@ List: cards with image, title, date, excerpt, pagination. Post: title, date, cov
 
 Forms show success and field errors as described in [FRONTEND.md](FRONTEND.md#8-forms). Track order shows the same generic message for wrong number or wrong email, so it cannot be used to guess orders.
 
+> **Built so far:** `/track-order`. A form with the order number (a leading `#`, as in the email, is accepted) and the email; the answer appears under the form: number, date, status, the status timeline, carrier and tracking number when the order has them, the items (title, variant, quantity) and the total. The API sends no email, address, SKU or prices, so none are shown. A wrong email and an unknown number give the same sentence, and `429` says how long to wait. The answer is kept in the page only, not in the shared query cache, and the page is `noindex`. A logged-in customer is pointed to **See all your orders**, and the success page of a guest who cannot see the order there links here. **Not built yet:** a link in the header and footer (they come with the home page), `/about`, `/contact` and the improved 404 page.
+
 ---
 
 ## 2. Authentication pages
