@@ -1,5 +1,5 @@
 import { api } from '@/lib/api/client';
-import type { LoginValues, RegisterValues } from './schemas';
+import type { ForgotPasswordValues, LoginValues, RegisterValues } from './schemas';
 
 export type AuthUser = {
   id: string;
@@ -23,3 +23,14 @@ export const register = (body: RegisterValues) =>
 export const logout = () => api<void>('/auth/logout', { method: 'POST' });
 export const logoutAll = () => api<void>('/auth/logout-all', { method: 'POST' });
 export const fetchMe = () => api<AuthUser>('/me');
+
+/** Always `204`, for an unknown email too, so the form cannot be used to find out who has an account. */
+export const forgotPassword = (body: ForgotPasswordValues) =>
+  api<void>('/auth/forgot-password', { method: 'POST', body });
+
+/**
+ * `204` on success. A token that is unknown, expired or used already is `400` with the code
+ * `INVALID_RESET_TOKEN`. The API ends every session of the user, and logs nobody in.
+ */
+export const resetPassword = (body: { token: string; newPassword: string }) =>
+  api<void>('/auth/reset-password', { method: 'POST', body });
